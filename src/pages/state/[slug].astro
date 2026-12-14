@@ -1,0 +1,1050 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LedgerEmailCapture from '../../components/LedgerEmailCapture.astro';
+import { SITE } from '../../config/site';
+import {
+  ALL_US_STATES,
+  STATES,
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  calculateStructure,
+  rankAll51States,
+  getOfficialSource,
+  fmtUsd,
+  type StateFeeRecord,
+} from '../../data/states';
+import { pickRecommendedPartner } from '../../data/affiliates';
+import { getComparisonsForState } from '../../data/comparisons';
+import { buildHreflang } from '../../lib/i18n-es';
+
+export function getStaticPaths() {
+  return ALL_US_STATES.map((state) => ({
+    params: { slug: state.slug },
+    props: { state },
+  }));
+}
+
+interface Props {
+  state: StateFeeRecord;
+}
+
+const { state } = Astro.props;
+const code = state.code;
+const isFormationHub = ['WY', 'DE', 'NM', 'NV'].includes(code);
+const officialSource = getOfficialSource(code);
+
+// Core 5-year models (at $150k annual revenue for schedule & FAQs)
+const domSelfRA = calculateStructure(code, code, 150000, 5, false);
+const domWithRA = calculateStructure(code, code, 150000, 5, true);
+const nonUsWithRA = calculateStructure(code, 'INTL', 150000, 5, true);
+
+// Mini-simulator initial SSR state ($100k, Domestic, Self-RA)
+const simInit = calculateStructure(code, code, 100000, 5, false);
+const simInitWyTrap = calculateStructure('WY', code, 100000, 5, false);
+const simInitIntl = calculateStructure(code, 'INTL', 100000, 5, true);
+const simInitDelta = isFormationHub
+  ? simInitIntl.total - simInit.total
+  : simInitWyTrap.total - simInit.total;
+
+// Foreign Qualification Trap models (for non-hub domestic residents)
+const wyTrap = calculateStructure('WY', code, 150000, 5, true);
+const deTrap = calculateStructure('DE', code, 150000, 5, true);
+const wyTrapPenalty = wyTrap.total - domWithRA.total;
+const deTrapPenalty = deTrap.total - domWithRA.total;
+
+// Non-US benchmark comparison (for WY/DE/NM/NV hubs)
+const hubRivals = ['NM', 'WY', 'NV', 'DE'].map((c) => ({
+  state: STATES[c],
+  intl: calculateStructure(c, 'INTL', 150000, 5, true),
+  dom: calculateStructure(c, c, 150000, 5, false),
+}));
+const altHubCode = code === 'DE' ? 'WY' : 'DE';
+const altHubIntl = calculateStructure(altHubCode, 'INTL', 150000, 5, true);
+
+// National 51-jurisdiction rank
+const ranked51 = rankAll51States(false, 100000);
+const rankIndex = ranked51.findIndex((r) => r.state.code === code);
+const nationalRank = rankIndex >= 0 ? rankIndex + 1 : 25;
+
+// 4 neighboring / comparable states from the cost leaderboard
+const peerCandidates = [
+  ranked51[Math.max(0, rankIndex - 2)],
+  ranked51[Math.max(0, rankIndex - 1)],
+  ranked51[Math.min(ranked51.length - 1, rankIndex + 1)],
+  ranked51[Math.min(ranked51.length - 1, rankIndex + 2)],
+  ranked51[0],
+  ranked51[1],
+]
+  .filter((r, i, arr) => r && r.state.code !== code && arr.findIndex((x) => x?.state.code === r.state.code) === i)
+  .slice(0, 4);
+
+const relatedComparisons = getComparisonsForState(code);
+const recommendedPartner = pickRecommendedPartner(code, isFormationHub ? 'INTL' : code);
+const partnerHref = `/api/go?p=${recommendedPartner.slug}&pos=state_${code.toLowerCase()}`;
+const vaultHref = `/?f=${code}&h=${code}#vault`;
+const simVaultInitialHref = `/?f=${code}&h=${code}&rev=100000&ra=0#vault`;
+
+const cpaSummary = [
+  `2026 LLC STATUTORY SUMMARY: ${state.name} (${code})`,
+  `Audited: ${DATA_AUDIT_DATE} | Authority: ${state.sosAgency}`,
+  '--------------------------------------------------',
+  `Year-1 Filing Cash (Self-RA): ${fmtUsd(domSelfRA.year1Cash)}`,
+  `5-Year Domestic Statutory: ${fmtUsd(domSelfRA.total)} (Rank #${nationalRank}/51)`,
+  `5-Year Domestic w/ $${RA_ANNUAL_FEE}/yr RA: ${fmtUsd(domWithRA.total)}`,
+  `Annual Report Cadence: ${state.reportCadence} (Due: ${state.dueDate})`,
+  `Foreign Qualification Fee: ${fmtUsd(state.foreignQual)}`,
+  isFormationHub
+    ? `5-Year Non-US Founder (w/ RA): ${fmtUsd(nonUsWithRA.total)}`
+    : `WY Foreign Trap in ${code} (5-Yr w/ RA): ${fmtUsd(wyTrap.total)} (+${fmtUsd(wyTrapPenalty)} waste vs domestic)`,
+  `Late Penalty: ${state.latePenalty}`,
+  `Governing Statute: ${officialSource.statute}`,
+  `Source: ${SITE.url}/state/${state.slug}/`,
+].join('\n');
+
+// Minimal payload for client-side mini-simulator (mirrors states.ts SSOT exactly)
+const pickFeeSlice = (s: StateFeeRecord) => ({
+  code: s.code,
+  short: s.short,
+  filing: s.filing,
+  annual: s.annual,
+  minTax: s.minTax,
+  foreignQual: s.foreignQual,
+  pubFee: s.pubFee,
+});
+const simBootPayload = JSON.stringify({
+  code,
+  isFormationHub,
+  raFee: RA_ANNUAL_FEE,
+  states: {
+    [code]: pickFeeSlice(state),
+    WY: pickFeeSlice(STATES.WY),
+    DE: pickFeeSlice(STATES.DE),
+  },
+});
+
+// Strict 49–60 char title (>48 so BaseLayout keeps exact title, <=60 raw HTML chars, no '&')
+const costTag = fmtUsd(domSelfRA.total);
+const titleCandidates = [
+  `${state.name} LLC Fees 2026: ${costTag} 5-Yr Statutory Cost Audit`,
+  `${state.name} LLC Fees 2026: ${costTag} 5-Yr Cost Trap Audit`,
+  `${state.name} LLC Fees 2026: ${costTag} 5-Year Cost Ledger`,
+  `${state.name} LLC Fees 2026: ${costTag} 5-Yr Cost Audit`,
+  `${state.short} LLC Fees 2026: ${costTag} 5-Yr Cost Ledger`,
+];
+const pageTitle =
+  titleCandidates.find((t) => t.length >= 49 && t.length <= 60) ||
+  titleCandidates.find((t) => t.length <= 42) ||
+  `${state.short} LLC Fees 2026: ${costTag} 5-Yr Audit`.slice(0, 60);
+
+const pageDesc = isFormationHub
+  ? `${state.name} 2026 LLC fees: ${fmtUsd(state.filing)} filing, ${fmtUsd(domSelfRA.total)} 5-yr domestic (${fmtUsd(nonUsWithRA.total)} non-US w/ RA). Cadence, penalties & skip rules.`
+  : `${state.name} 2026 LLC fees: ${fmtUsd(domSelfRA.year1Cash)} Yr-1, ${fmtUsd(domSelfRA.total)} 5-yr domestic vs ${fmtUsd(wyTrap.total)} WY Foreign Trap. Full statutory ledger.`;
+
+// FAQs (dynamically generated from live SSOT math)
+const faqs = [
+  {
+    q: `How much does a ${state.name} LLC cost over 5 years in 2026?`,
+    a: `A domestic ${state.name} LLC costs ${fmtUsd(domSelfRA.total)} in state statutory fees over 5 years (${fmtUsd(domSelfRA.year1Cash)} in Year 1 and ${fmtUsd(domSelfRA.annualBurn)}/yr in renewal years at $150k revenue). Adding a $${RA_ANNUAL_FEE}/yr commercial Registered Agent brings the 5-year total to ${fmtUsd(domWithRA.total)}.`,
+  },
+  isFormationHub
+    ? {
+        q: `How much does a ${state.name} LLC cost for a Non-US international founder?`,
+        a: `With a mandatory $${RA_ANNUAL_FEE}/yr US Registered Agent, a non-US founder pays ${fmtUsd(nonUsWithRA.year1Cash)} in Year 1 and ${fmtUsd(nonUsWithRA.total)} over 5 full years in ${state.name}, with zero Foreign Qualification required so long as you have no US physical office or W-2 staff.`,
+      }
+    : {
+        q: `Should a ${state.name} resident form an LLC in Wyoming or Delaware instead?`,
+        a: `No. Under state Foreign Qualification rules, operating an out-of-state LLC from ${state.name} forces you to pay ${fmtUsd(state.foreignQual)} for ${state.name} Foreign Registration plus ${state.name}'s ongoing fees on top of the out-of-state bills — totaling ${fmtUsd(wyTrap.total)} over 5 years with Wyoming (+${fmtUsd(wyTrapPenalty)}) or ${fmtUsd(deTrap.total)} with Delaware (+${fmtUsd(deTrapPenalty)}).`,
+      },
+  {
+    q: `When is the ${state.name} LLC annual report or tax due, and what is the late penalty?`,
+    a: `${state.sosAgency} requires ${state.reportCadence} due ${state.dueDate}. Missing the statutory deadline triggers: ${state.latePenalty}.`,
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: '51 States', item: `${SITE.url}/states/` },
+      { '@type': 'ListItem', position: 3, name: `${state.name} LLC Fees`, item: `${SITE.url}/state/${state.slug}/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/state/${state.slug}/`}
+  hreflangLinks={buildHreflang(`/state/${state.slug}/`, `/es/estado/${state.slug}/`)}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: `Open ${state.short} in Vault`, desc: 'Adjust revenue tier, Registered Agent, and Foreign Trap toggles live.', href: vaultHref, label: 'Launch Vault →' },
+    { title: 'All 51 States Ranked', desc: 'Filter all 50 states + D.C. by $0 annual reports and privacy.', href: '/states/', label: 'View Directory →' },
+    { title: 'Foreign Qualification Trap', desc: 'Why out-of-state LLCs double domestic founder bills.', href: '/handbook/foreign-qualification-trap-explained/', label: 'Read Playbook →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero + Front-Loaded Statutory Ledger -->
+    <section data-track-sec="state-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-6 sm:pt-12">
+      <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/" class="hover:underline" style="color:var(--gold)">Home</a>
+        <span>/</span>
+        <a href="/states/" class="hover:underline" style="color:var(--gold)">51 States</a>
+        <span>/</span>
+        <span>{state.name} ({code})</span>
+      </nav>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-8 border-b" style="border-color:var(--gold-hairline)">
+        <div class="lg:col-span-8 space-y-4">
+          <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">
+            <span>{DATA_AUDIT_DATE} Statutory Ledger</span>
+            <span style="color:var(--gold-hairline-strong)">•</span>
+            <span>Rank #{nationalRank} of 51</span>
+            <span style="color:var(--gold-hairline-strong)">•</span>
+            <span>{state.sosAgency}</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            {state.name} LLC Fees &amp; 5-Year Cost Ledger (2026)
+          </h1>
+
+          <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-secondary)">
+            {state.uniqueIntro}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href={vaultHref}
+              class="champagne-cta champagne-cta--primary px-4 py-2.5 text-xs sm:text-sm"
+            >
+              Open in 5-Year Vault →
+            </a>
+            <a
+              href={partnerHref}
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="champagne-cta px-4 py-2.5 text-xs sm:text-sm"
+            >
+              {recommendedPartner.ctaLabel}
+            </a>
+            <button
+              type="button"
+              id="copy-cpa-summary-btn"
+              class="ghost-btn spring-press px-4 py-2.5 text-xs sm:text-sm"
+              data-cpa-summary={cpaSummary}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copy CPA Summary</span>
+            </button>
+          </div>
+          <p class="text-[11px] font-mono" style="color:var(--ink-muted)">
+            Affiliate link ({recommendedPartner.name}): we may earn a referral fee at zero extra cost to you. Statutory fees are identical when filing directly with {state.sosAgency}.
+          </p>
+        </div>
+
+        <!-- 4-Card Snapshot -->
+        <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Year-1 Cash</div>
+            <div class="font-mono text-2xl font-bold mt-1" style="color:var(--ink-primary)">{fmtUsd(domSelfRA.year1Cash)}</div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">Statutory Self-RA</div>
+          </div>
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">5-Yr Statutory</div>
+            <div class="font-mono text-2xl font-bold mt-1" style={`color:${domSelfRA.total <= 350 ? 'var(--jade)' : domSelfRA.total >= 1000 ? 'var(--amber)' : 'var(--gold)'}`}>
+              {fmtUsd(domSelfRA.total)}
+            </div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">Rank #{nationalRank} / 51</div>
+          </div>
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">5-Yr w/ RA</div>
+            <div class="font-mono text-2xl font-bold mt-1" style="color:var(--gold)">{fmtUsd(domWithRA.total)}</div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">+${RA_ANNUAL_FEE}/yr Agent</div>
+          </div>
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Foreign Qual</div>
+            <div class="font-mono text-2xl font-bold mt-1" style={`color:${state.foreignQual >= 250 ? 'var(--amber)' : 'var(--ink-primary)'}`}>
+              {fmtUsd(state.foreignQual)}
+            </div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">Out-of-state entry</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Inline Interactive Mini-Simulator -->
+    <section data-track-sec="state-mini-sim" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div
+        id="state-mini-sim"
+        class="rounded-2xl p-5 sm:p-6 space-y-5"
+        style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+        data-sim-boot={simBootPayload}
+      >
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3 border-b" style="border-color:var(--gold-hairline-subtle)">
+          <div>
+            <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">
+              Instant 5-Year Scenario Check · Zero Reload
+            </div>
+            <h2 class="text-xl sm:text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              {state.name} Interactive Cost &amp; Nexus Mini-Simulator
+            </h2>
+          </div>
+          <span id="sim-scenario-badge" class="font-mono text-[11px] px-2.5 py-1 rounded-full self-start sm:self-auto" style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)">
+            Domestic {state.short} · Optimal
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <!-- Controls -->
+          <div class="lg:col-span-7 space-y-4">
+            <!-- Structure Mode -->
+            <div class="space-y-1.5">
+              <div class="font-mono text-[10.5px] uppercase tracking-wider" style="color:var(--ink-muted)">Structure Mode</div>
+              <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="LLC structure mode">
+                <label class="sim-choice is-active">
+                  <input type="radio" name="sim_mode" value="dom" checked class="sr-only" />
+                  <span>Domestic {state.short}</span>
+                </label>
+                {isFormationHub ? (
+                  <label class="sim-choice">
+                    <input type="radio" name="sim_mode" value="intl" class="sr-only" />
+                    <span>Non-US Founder</span>
+                  </label>
+                ) : (
+                  <>
+                    <label class="sim-choice">
+                      <input type="radio" name="sim_mode" value="wy_trap" class="sr-only" />
+                      <span>WY Foreign Trap</span>
+                    </label>
+                    <label class="sim-choice">
+                      <input type="radio" name="sim_mode" value="de_trap" class="sr-only" />
+                      <span>DE Foreign Trap</span>
+                    </label>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Registered Agent Toggle -->
+              <div class="space-y-1.5">
+                <div class="font-mono text-[10.5px] uppercase tracking-wider" style="color:var(--ink-muted)">Registered Agent</div>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)" role="radiogroup" aria-label="Registered Agent option">
+                  <label class="sim-seg is-active">
+                    <input type="radio" name="sim_ra" value="0" checked class="sr-only" />
+                    <span>Self-RA $0/yr</span>
+                  </label>
+                  <label class="sim-seg">
+                    <input type="radio" name="sim_ra" value="1" class="sr-only" />
+                    <span>Commercial ${RA_ANNUAL_FEE}/yr</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Annual Revenue Selector -->
+              <div class="space-y-1.5">
+                <label for="sim-revenue" class="block font-mono text-[10.5px] uppercase tracking-wider" style="color:var(--ink-muted)">
+                  Annual Revenue Tier
+                </label>
+                <select
+                  id="sim-revenue"
+                  name="sim_revenue"
+                  class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-mono outline-none cursor-pointer"
+                  style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--ink-primary)"
+                >
+                  <option value="100000" selected>$100k / year</option>
+                  <option value="250000">$250k / year</option>
+                  <option value="500000">$500k / year</option>
+                  <option value="1000000">$1M / year</option>
+                  <option value="5000000">$5M / year</option>
+                </select>
+              </div>
+            </div>
+
+            <p id="sim-status-note" class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              {code === 'CA'
+                ? 'Under $250k revenue: California levies the $800/yr FTB floor with $0 Gross Receipts surcharge. Select $250k+ above to model tiered CA Gross Receipts fees.'
+                : code === 'NY'
+                  ? 'At $100k revenue: New York adds $50/yr IT-204-LL filing fee on top of Section 206 publication. Select $250k–$1M+ to model higher NY tiers.'
+                  : `Single-state ${state.name} domestic filing avoids Foreign Qualification surcharges and duplicate annual calendars.`}
+            </p>
+          </div>
+
+          <!-- Live Readout + Vault Deep Link -->
+          <div class="lg:col-span-5 rounded-xl p-4 space-y-4" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">5-Year Total</div>
+                <div id="sim-total" class="font-mono text-2xl sm:text-3xl font-bold mt-0.5" style="color:var(--jade)">
+                  {fmtUsd(simInit.total)}
+                </div>
+              </div>
+              <div>
+                <div id="sim-delta-label" class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">
+                  {isFormationHub ? 'Non-US RA Add-On' : 'Saved vs WY Trap'}
+                </div>
+                <div id="sim-delta" class="font-mono text-lg sm:text-xl font-bold mt-1" style="color:var(--jade)">
+                  {isFormationHub ? `+${fmtUsd(simInitDelta)}` : `-${fmtUsd(simInitDelta)}`}
+                </div>
+                <div id="sim-delta-note" class="text-[10.5px]" style="color:var(--ink-muted)">
+                  {isFormationHub ? '5-yr mandatory US RA' : 'Avoided duplicate cost'}
+                </div>
+              </div>
+              <div class="pt-2 border-t" style="border-color:var(--gold-hairline-subtle)">
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Year-1 Cash</div>
+                <div id="sim-y1" class="font-mono text-base font-semibold mt-0.5" style="color:var(--ink-primary)">
+                  {fmtUsd(simInit.year1Cash)}
+                </div>
+              </div>
+              <div class="pt-2 border-t" style="border-color:var(--gold-hairline-subtle)">
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Annual Burn</div>
+                <div id="sim-burn" class="font-mono text-base font-semibold mt-0.5" style="color:var(--ink-primary)">
+                  {fmtUsd(simInit.annualBurn)}/yr
+                </div>
+              </div>
+            </div>
+
+            <a
+              id="sim-vault-link"
+              href={simVaultInitialHref}
+              class="champagne-cta champagne-cta--primary w-full py-2.5 text-xs sm:text-sm"
+            >
+              Open This Exact Scenario in 5-Year Vault →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Statutory Compliance Metadata Grid -->
+    <section data-track-sec="state-compliance" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--gold)">Annual Report Cadence</div>
+          <div class="text-sm font-semibold mt-1.5" style="color:var(--ink-primary)">{state.reportCadence}</div>
+          <div class="text-xs mt-1" style="color:var(--ink-muted)">Ongoing burn: <span class="font-mono">{fmtUsd(domSelfRA.annualBurn)}/yr</span></div>
+        </div>
+        <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--gold)">Statutory Due Date</div>
+          <div class="text-sm font-semibold mt-1.5" style="color:var(--ink-primary)">{state.dueDate}</div>
+          <div class="text-xs mt-1" style="color:var(--ink-muted)">Agency: {state.sosAgency}</div>
+        </div>
+        <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--amber)">Late Penalty / Risk</div>
+          <div class="text-sm font-semibold mt-1.5" style="color:var(--ink-primary)">{state.latePenalty}</div>
+          <div class="text-xs mt-1" style="color:var(--ink-muted)">Privacy {state.privacy}/5 · Shield {state.protection}/5</div>
+        </div>
+        <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--jade)">State Income Tax</div>
+          <div class="text-sm font-semibold mt-1.5" style="color:var(--ink-primary)">{state.incomeTax}</div>
+          <div class="text-xs mt-1" style="color:var(--ink-muted)">{state.pubFee > 0 ? `Mandatory publication: ${fmtUsd(state.pubFee)}` : 'No newspaper publication required'}</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Verified 2026 Official Filing Authority & Statute Box -->
+    <section data-track-sec="state-official-source" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="space-y-1.5 max-w-3xl">
+          <div class="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--jade)">
+            <span>Verified {DATA_AUDIT_DATE} Primary Source</span>
+            <span style="color:var(--gold-hairline-strong)">•</span>
+            <span>Official Government Authority</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Verified 2026 Official Filing Authority &amp; Statute
+          </h2>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+            <strong style="color:var(--ink-primary)">Governing Statute:</strong> {officialSource.statute}
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+          <a
+            href={officialSource.url}
+            target="_blank"
+            rel="noopener nofollow"
+            class="state-ext-link inline-flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs font-mono font-semibold transition"
+            style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--gold)"
+          >
+            <span>{officialSource.label}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          {officialSource.taxUrl && (
+            <a
+              href={officialSource.taxUrl}
+              target="_blank"
+              rel="noopener nofollow"
+              class="state-ext-link inline-flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs font-mono font-semibold transition"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--jade)"
+            >
+              <span>{officialSource.taxLabel || 'Official State Tax Schedule'}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
+
+    <!-- Foreign Qualification Trap OR Non-US Founder Hub Reality Check -->
+    <section data-track-sec="state-trap-check" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      {isFormationHub ? (
+        <div class="rounded-2xl p-5 sm:p-7 space-y-5" style="background:var(--gold-glow);border:1px solid var(--gold-hairline-strong)">
+          <div class="space-y-2">
+            <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Non-US &amp; Out-of-State Hub Reality Check</div>
+            <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              {state.name} Non-US Founder 5-Year Math vs. Top Rival Hubs
+            </h2>
+            <p class="text-sm leading-relaxed max-w-3xl" style="color:var(--ink-secondary)">
+              International founders with zero US physical office or W-2 staff avoid the Foreign Qualification Trap entirely and pay only one state’s statutory fees plus a mandatory ${RA_ANNUAL_FEE}/yr commercial Registered Agent (${RA_ANNUAL_FEE * 5} over 5 years). If you physically live in another US state (such as CA, TX, or NY), forming in {state.name} forces Foreign Qualification in your home state and stacks both bills.
+            </p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[620px] text-left border-collapse text-sm">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase border-b" style="border-color:var(--gold-hairline);color:var(--gold)">
+                  <th class="py-2.5 pr-4">Hub State</th>
+                  <th class="py-2.5 px-3 text-right">Yr-1 Non-US Cash</th>
+                  <th class="py-2.5 px-3 text-right">Annual Burn (w/ RA)</th>
+                  <th class="py-2.5 px-3 text-right">5-Yr Statutory</th>
+                  <th class="py-2.5 px-3 text-right">5-Yr Non-US Total</th>
+                  <th class="py-2.5 pl-3 text-right">Privacy</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y font-mono" style="border-color:var(--gold-hairline-subtle)">
+                {hubRivals.map((h) => {
+                  const isCurrent = h.state.code === code;
+                  return (
+                    <tr style={isCurrent ? 'background:var(--gold-glow)' : ''}>
+                      <td class="py-3 pr-4 font-sans font-semibold">
+                        <a href={`/state/${h.state.slug}/`} class="hover:underline" style={`color:${isCurrent ? 'var(--gold)' : 'var(--ink-primary)'}`}>
+                          {h.state.name} ({h.state.code}) {isCurrent ? '← This Ledger' : ''}
+                        </a>
+                      </td>
+                      <td class="py-3 px-3 text-right" style="color:var(--ink-primary)">{fmtUsd(h.intl.year1Cash)}</td>
+                      <td class="py-3 px-3 text-right" style="color:var(--ink-secondary)">{fmtUsd(h.intl.annualBurn)}/yr</td>
+                      <td class="py-3 px-3 text-right" style="color:var(--ink-secondary)">{fmtUsd(h.dom.total)}</td>
+                      <td class="py-3 px-3 text-right font-bold" style={`color:${h.intl.total <= 965 ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(h.intl.total)}</td>
+                      <td class="py-3 pl-3 text-right" style="color:var(--ink-secondary)">{h.state.privacy}/5</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div class="rounded-2xl p-5 sm:p-7 space-y-5" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+          <div class="space-y-2">
+            <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">Foreign Qualification Trap Reality Check</div>
+            <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              What Happens If a {state.name} Resident Forms in Wyoming or Delaware Instead?
+            </h2>
+            <p class="text-sm leading-relaxed max-w-3xl" style="color:var(--ink-secondary)">
+              Managing an active LLC from inside {state.name} creates physical nexus in {state.name}. Forming in Wyoming or Delaware does NOT escape {state.name} fees or taxes — it forces you to pay {fmtUsd(state.foreignQual)} for {state.name} Foreign Qualification plus duplicate annual reports and Registered Agent fees, burning <strong class="font-mono" style="color:var(--amber)">+{fmtUsd(wyTrapPenalty)}</strong> (Wyoming) to <strong class="font-mono" style="color:var(--amber)">+{fmtUsd(deTrapPenalty)}</strong> (Delaware) over 5 years.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="rounded-xl p-4" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+              <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--jade)">Winner · Domestic {state.short} LLC</div>
+              <div class="font-mono text-2xl font-bold mt-1" style="color:var(--jade)">{fmtUsd(domSelfRA.total)}</div>
+              <div class="text-xs mt-1" style="color:var(--ink-secondary)">Self-RA statutory ({fmtUsd(domWithRA.total)} w/ commercial RA). Single calendar, zero foreign fees.</div>
+            </div>
+            <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--amber-border)">
+              <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--amber)">Trap · Wyoming LLC + {code} Foreign</div>
+              <div class="font-mono text-2xl font-bold mt-1" style="color:var(--amber)">{fmtUsd(wyTrap.total)}</div>
+              <div class="text-xs mt-1" style="color:var(--ink-secondary)">Wastes <strong class="font-mono">+{fmtUsd(wyTrapPenalty)}</strong> vs domestic w/ RA (+{fmtUsd(wyTrap.total - domSelfRA.total)} vs self-RA).</div>
+            </div>
+            <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--amber-border)">
+              <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--amber)">Trap · Delaware LLC + {code} Foreign</div>
+              <div class="font-mono text-2xl font-bold mt-1" style="color:var(--amber)">{fmtUsd(deTrap.total)}</div>
+              <div class="text-xs mt-1" style="color:var(--ink-secondary)">Wastes <strong class="font-mono">+{fmtUsd(deTrapPenalty)}</strong> vs domestic w/ RA (includes DE $400/yr HB 400).</div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+
+    <!-- Year-by-Year 1–5 Cashflow Table -->
+    <section data-track-sec="state-yearly-table" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color:var(--gold-hairline-subtle)">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            {state.name} Year-by-Year Cashflow Schedule (Years 1–5)
+          </h2>
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">Modeled at $150,000 annual revenue</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[600px] text-left border-collapse text-sm">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase border-b" style="background:var(--gold-glow);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3 px-5">Timeline</th>
+                <th class="py-3 px-4 text-right">Domestic Self-RA</th>
+                <th class="py-3 px-4 text-right">Domestic w/ ${RA_ANNUAL_FEE} RA</th>
+                <th class="py-3 px-5 text-right">
+                  {isFormationHub ? `${STATES[altHubCode].short} Non-US Benchmark` : `Foreign WY Trap in ${code}`}
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y font-mono" style="border-color:var(--gold-hairline-subtle)">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <tr>
+                  <td class="py-3 px-5 font-sans font-medium" style="color:var(--ink-primary)">
+                    Year {i + 1} {i === 0 ? '(Formation + Setup)' : '(Renewal / Min Tax)'}
+                  </td>
+                  <td class="py-3 px-4 text-right" style="color:var(--jade)">{fmtUsd(domSelfRA.yearly[i])}</td>
+                  <td class="py-3 px-4 text-right" style="color:var(--gold)">{fmtUsd(domWithRA.yearly[i])}</td>
+                  <td class="py-3 px-5 text-right" style="color:var(--amber)">
+                    {fmtUsd(isFormationHub ? altHubIntl.yearly[i] : wyTrap.yearly[i])}
+                  </td>
+                </tr>
+              ))}
+              <tr style="background:var(--gold-glow)">
+                <td class="py-3.5 px-5 font-sans font-bold" style="color:var(--ink-primary)">5-Year Cumulative Total</td>
+                <td class="py-3.5 px-4 text-right font-bold" style="color:var(--jade)">{fmtUsd(domSelfRA.total)}</td>
+                <td class="py-3.5 px-4 text-right font-bold" style="color:var(--gold)">{fmtUsd(domWithRA.total)}</td>
+                <td class="py-3.5 px-5 text-right font-bold" style="color:var(--amber)">
+                  {fmtUsd(isFormationHub ? altHubIntl.total : wyTrap.total)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- When to Skip + Recommended Partner CTA -->
+    <section data-track-sec="state-skip-cta" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 rounded-2xl p-5 sm:p-6 space-y-3" style="background:var(--bg-velvet);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">When to Skip {state.name}</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Who Should Walk Away From a {state.name} LLC
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          {state.whoShouldSkip}
+        </p>
+        <p class="text-xs leading-relaxed pt-1" style="color:var(--ink-muted)">
+          Statutory note: {state.note}
+        </p>
+      </div>
+
+      <div class="lg:col-span-5 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4" style="background:var(--gold-glow);border:1px solid var(--gold-hairline-strong)">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded" style="background:var(--bg-recess);color:var(--gold);border:1px solid var(--gold-hairline)">
+              {recommendedPartner.badge}
+            </span>
+            <span class="font-mono text-[11px]" style="color:var(--ink-secondary)">{recommendedPartner.priceHint}</span>
+          </div>
+          <h2 class="text-xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Recommended {state.short} Filing Partner: {recommendedPartner.name}
+          </h2>
+          <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+            {recommendedPartner.desc}
+          </p>
+        </div>
+        <div class="space-y-2">
+          <a
+            href={partnerHref}
+            rel="sponsored nofollow noopener"
+            target="_blank"
+            class="champagne-cta champagne-cta--primary w-full py-3 text-sm"
+          >
+            {recommendedPartner.ctaLabel}
+          </a>
+          <p class="text-[11px] leading-snug" style="color:var(--ink-muted)">
+            Affiliate disclosure: We may earn a partner commission if you file through links marked sponsored, at zero extra cost to you. Statutory state fees are audited independently.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQs -->
+    <section data-track-sec="state-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-5 sm:p-7 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          {state.name} LLC Statutory FAQ (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {faqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Resend Email Ledger Capture -->
+    <section data-track-sec="state-email-capture" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <LedgerEmailCapture
+        contextTitle={`${state.name} 2026 5-Year LLC Cost Ledger`}
+        contextUrl={`${SITE.url}/state/${state.slug}/`}
+        compact={true}
+      />
+    </section>
+
+    <!-- Related Comparisons & Comparable Jurisdictions -->
+    <section data-track-sec="state-related" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-6">
+      {relatedComparisons.length > 0 && (
+        <div class="space-y-3">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Head-to-Head {state.name} Comparisons
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {relatedComparisons.map((c) => (
+              <a
+                href={`/compare/${c.slug}/`}
+                class="state-card-link rounded-xl p-4 transition space-y-1.5"
+                style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+              >
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--jade)">
+                  Winner: {c.winnerState.name} (Saves {fmtUsd(c.primarySavings5Yr)})
+                </div>
+                <div class="text-sm font-semibold" style="color:var(--ink-primary)">{c.headline}</div>
+                <div class="font-mono text-xs" style="color:var(--gold)">Inspect audit →</div>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Comparable Jurisdictions by 5-Year Outlay
+          </h2>
+          <a href="/states/" class="font-mono text-xs hover:underline" style="color:var(--gold)">All 51 states →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {peerCandidates.map((p) => (
+            <a
+              href={`/state/${p.state.slug}/`}
+              class="state-card-link rounded-xl p-4 transition space-y-1"
+              style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+            >
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-sm" style="color:var(--ink-primary)">{p.state.name}</span>
+                <span class="font-mono text-xs font-bold" style="color:var(--gold)">{fmtUsd(p.fiveYearTotal)}</span>
+              </div>
+              <div class="text-xs" style="color:var(--ink-muted)">Yr-1 {fmtUsd(p.year1Cash)} · {p.state.reportCadence}</div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <style>
+    .state-card-link:hover,
+    .state-ext-link:hover {
+      border-color: var(--gold-hairline-strong) !important;
+      background: var(--bg-velvet-hover) !important;
+    }
+    .sim-choice {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--bg-recess);
+      color: var(--ink-primary);
+      border: 1px solid var(--gold-hairline);
+      transition: all 0.18s ease;
+    }
+    .sim-choice:hover {
+      border-color: var(--gold-hairline-strong);
+      background: var(--gold-glow);
+    }
+    .sim-choice.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+      border-color: var(--gold);
+    }
+    .sim-seg {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--ink-secondary);
+      background: transparent;
+      text-align: center;
+      transition: all 0.18s ease;
+    }
+    .sim-seg:hover {
+      color: var(--ink-primary);
+    }
+    .sim-seg.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+    }
+    :global(html[data-theme="light"]) .sim-choice.is-active,
+    :global(html[data-theme="light"]) .sim-seg.is-active {
+      color: #FFFFFF;
+    }
+  </style>
+
+  <script is:inline>
+    (function () {
+      var root = document.getElementById('state-mini-sim');
+      if (!root) return;
+      var boot = null;
+      try {
+        boot = JSON.parse(root.getAttribute('data-sim-boot') || '{}');
+      } catch (e) {
+        return;
+      }
+      if (!boot || !boot.states || !boot.code) return;
+
+      var modeInputs = Array.prototype.slice.call(root.querySelectorAll('input[name="sim_mode"]'));
+      var raInputs = Array.prototype.slice.call(root.querySelectorAll('input[name="sim_ra"]'));
+      var revSelect = document.getElementById('sim-revenue');
+      var elTotal = document.getElementById('sim-total');
+      var elY1 = document.getElementById('sim-y1');
+      var elBurn = document.getElementById('sim-burn');
+      var elDelta = document.getElementById('sim-delta');
+      var elDeltaLabel = document.getElementById('sim-delta-label');
+      var elDeltaNote = document.getElementById('sim-delta-note');
+      var elBadge = document.getElementById('sim-scenario-badge');
+      var elStatus = document.getElementById('sim-status-note');
+      var vaultLink = document.getElementById('sim-vault-link');
+
+      function fmtUsd(n) {
+        var r = Math.round(Number(n) || 0);
+        return (r < 0 ? '-$' : '$') + Math.abs(r).toLocaleString('en-US');
+      }
+
+      function getRevenueSurcharge(stCode, rev) {
+        if (stCode === 'CA') {
+          if (rev >= 5000000) return { fee: 11790, label: 'CA Gross Receipts Fee ($5M+ tier: +$11,790/yr)' };
+          if (rev >= 1000000) return { fee: 6000, label: 'CA Gross Receipts Fee ($1M+ tier: +$6,000/yr)' };
+          if (rev >= 500000) return { fee: 2500, label: 'CA Gross Receipts Fee ($500k tier: +$2,500/yr)' };
+          if (rev >= 250000) return { fee: 900, label: 'CA Gross Receipts Fee ($250k tier: +$900/yr)' };
+          return { fee: 0, label: '' };
+        }
+        if (stCode === 'NY') {
+          if (rev >= 1000000) return { fee: 1500, label: 'NY IT-204-LL Fee ($1M+ tier: +$1,500/yr)' };
+          if (rev >= 500000) return { fee: 500, label: 'NY IT-204-LL Fee ($500k tier: +$500/yr)' };
+          if (rev >= 250000) return { fee: 175, label: 'NY IT-204-LL Fee ($250k tier: +$175/yr)' };
+          if (rev >= 100000) return { fee: 50, label: 'NY IT-204-LL Fee ($100k tier: +$50/yr)' };
+          return { fee: 25, label: 'NY IT-204-LL Fee (<$100k tier: +$25/yr)' };
+        }
+        return { fee: 0, label: '' };
+      }
+
+      function calc5Yr(fCode, hCode, rev, useRA) {
+        var f = boot.states[fCode];
+        var h = hCode === 'INTL' ? null : boot.states[hCode];
+        var isTrap = hCode !== 'INTL' && fCode !== hCode;
+        var years = 5;
+        var ren = 4;
+        var raFee = boot.raFee || 125;
+
+        var fRev = getRevenueSurcharge(fCode, rev);
+        var fRevTax = !isTrap && hCode !== 'INTL' ? fRev.fee * years : 0;
+        var fReqRA = useRA || isTrap || hCode === 'INTL';
+        var fTotal = f.filing + (f.pubFee || 0) + f.annual * ren + f.minTax * years + fRevTax + (fReqRA ? raFee * years : 0);
+
+        var hTotal = 0;
+        var hRev = { fee: 0, label: '' };
+        if (isTrap && h) {
+          hRev = getRevenueSurcharge(hCode, rev);
+          hTotal = h.foreignQual + (h.pubFee || 0) + h.annual * ren + h.minTax * years + hRev.fee * years + (useRA ? raFee * years : 0);
+        }
+
+        var y1 = f.filing + (f.pubFee || 0) + f.minTax + (!isTrap && hCode !== 'INTL' ? fRev.fee : 0) + (fReqRA ? raFee : 0);
+        var burn = f.annual + f.minTax + (!isTrap && hCode !== 'INTL' ? fRev.fee : 0) + (fReqRA ? raFee : 0);
+        if (isTrap && h) {
+          y1 += h.foreignQual + (h.pubFee || 0) + h.minTax + hRev.fee + (useRA ? raFee : 0);
+          burn += h.annual + h.minTax + hRev.fee + (useRA ? raFee : 0);
+        }
+
+        return {
+          total: Math.round(fTotal + hTotal),
+          y1: Math.round(y1),
+          burn: Math.round(burn),
+          isTrap: isTrap,
+          surchargeLabel: isTrap ? hRev.label : (hCode === 'INTL' ? '' : fRev.label),
+          fReqRA: fReqRA,
+        };
+      }
+
+      function render() {
+        var mode = 'dom';
+        modeInputs.forEach(function (inp) {
+          var active = inp.checked;
+          if (active) mode = inp.value;
+          if (inp.parentElement) inp.parentElement.classList.toggle('is-active', active);
+        });
+
+        var useRA = false;
+        raInputs.forEach(function (inp) {
+          var active = inp.checked;
+          if (active) useRA = inp.value === '1';
+          if (inp.parentElement) inp.parentElement.classList.toggle('is-active', active);
+        });
+
+        var rev = Number(revSelect ? revSelect.value : 100000) || 100000;
+        var c = boot.code;
+        var st = boot.states[c];
+
+        var fCode = c;
+        var hCode = c;
+        if (mode === 'wy_trap') {
+          fCode = 'WY';
+          hCode = c;
+        } else if (mode === 'de_trap') {
+          fCode = 'DE';
+          hCode = c;
+        } else if (mode === 'intl') {
+          fCode = c;
+          hCode = 'INTL';
+        }
+
+        var res = calc5Yr(fCode, hCode, rev, useRA);
+        var domBaseline = calc5Yr(c, c, rev, useRA);
+        var wyTrapBaseline = boot.isFormationHub ? null : calc5Yr('WY', c, rev, useRA);
+
+        if (elTotal) {
+          elTotal.textContent = fmtUsd(res.total);
+          elTotal.style.color = res.isTrap ? 'var(--amber)' : 'var(--jade)';
+        }
+        if (elY1) elY1.textContent = fmtUsd(res.y1);
+        if (elBurn) elBurn.textContent = fmtUsd(res.burn) + '/yr';
+
+        if (elBadge) {
+          if (res.isTrap) {
+            elBadge.textContent = fCode + ' + ' + c + ' Foreign Trap';
+            elBadge.style.background = 'var(--amber-bg)';
+            elBadge.style.color = 'var(--amber)';
+            elBadge.style.borderColor = 'var(--amber-border)';
+          } else if (mode === 'intl') {
+            elBadge.textContent = 'Non-US Founder · Zero Home Nexus';
+            elBadge.style.background = 'var(--jade-bg)';
+            elBadge.style.color = 'var(--jade)';
+            elBadge.style.borderColor = 'var(--jade-border)';
+          } else {
+            elBadge.textContent = 'Domestic ' + st.short + ' · Optimal';
+            elBadge.style.background = 'var(--jade-bg)';
+            elBadge.style.color = 'var(--jade)';
+            elBadge.style.borderColor = 'var(--jade-border)';
+          }
+        }
+
+        if (elDelta && elDeltaLabel && elDeltaNote) {
+          if (res.isTrap) {
+            var waste = res.total - domBaseline.total;
+            elDeltaLabel.textContent = 'Trap Penalty vs Domestic';
+            elDelta.textContent = '+' + fmtUsd(waste);
+            elDelta.style.color = 'var(--amber)';
+            elDeltaNote.textContent = '5-yr duplicate state waste';
+          } else if (mode === 'intl') {
+            var raCost = (boot.raFee || 125) * 5;
+            elDeltaLabel.textContent = 'Foreign Qual Saved';
+            elDelta.textContent = '$0';
+            elDelta.style.color = 'var(--jade)';
+            elDeltaNote.textContent = 'Includes mandatory ' + fmtUsd(raCost) + ' 5-yr US RA';
+          } else if (boot.isFormationHub) {
+            var intlDiff = calc5Yr(c, 'INTL', rev, true).total - res.total;
+            elDeltaLabel.textContent = useRA ? 'Same as Non-US Total' : 'Non-US RA Add-On';
+            elDelta.textContent = intlDiff === 0 ? '$0' : '+' + fmtUsd(intlDiff);
+            elDelta.style.color = 'var(--gold)';
+            elDeltaNote.textContent = useRA ? 'Commercial RA already included' : '5-yr mandatory US RA';
+          } else {
+            var saved = wyTrapBaseline.total - res.total;
+            elDeltaLabel.textContent = 'Saved vs WY Trap';
+            elDelta.textContent = '-' + fmtUsd(saved);
+            elDelta.style.color = 'var(--jade)';
+            elDeltaNote.textContent = 'Avoided duplicate filings';
+          }
+        }
+
+        if (elStatus) {
+          var notes = [];
+          if (res.surchargeLabel) notes.push('Active tier surcharge: ' + res.surchargeLabel + '.');
+          if (res.isTrap) {
+            notes.push('Operating from ' + st.short + ' while forming in ' + fCode + ' triggers ' + fmtUsd(st.foreignQual) + ' Foreign Qualification plus a mandatory $' + (boot.raFee || 125) + '/yr ' + fCode + ' Registered Agent.');
+          } else if (mode === 'intl') {
+            notes.push('Non-US founders pay zero home-state Foreign Qualification but legally require a $' + (boot.raFee || 125) + '/yr US Registered Agent (plus annual IRS Form 5472).');
+          } else {
+            notes.push('Single-state ' + st.short + ' domestic compliance (' + (useRA ? 'commercial $' + (boot.raFee || 125) + '/yr RA included' : 'Self-RA $0/yr') + ') avoids duplicate annual calendars.');
+          }
+          elStatus.textContent = notes.join(' ');
+        }
+
+        if (vaultLink) {
+          var qs = new URLSearchParams({
+            f: fCode,
+            h: hCode,
+            rev: String(rev),
+            ra: (useRA || mode === 'intl') ? '1' : '0',
+          });
+          vaultLink.setAttribute('href', '/' + '?' + qs.toString() + '#vault');
+        }
+      }
+
+      modeInputs.forEach(function (inp) { inp.addEventListener('change', render); });
+      raInputs.forEach(function (inp) { inp.addEventListener('change', render); });
+      if (revSelect) revSelect.addEventListener('change', render);
+
+      var cpaBtn = document.getElementById('copy-cpa-summary-btn');
+      if (cpaBtn) {
+        cpaBtn.addEventListener('click', function () {
+          var text = cpaBtn.getAttribute('data-cpa-summary') || '';
+          var lbl = cpaBtn.querySelector('span');
+          function markCopied() {
+            if (lbl) lbl.textContent = 'Copied CPA Summary ✓';
+            setTimeout(function () { if (lbl) lbl.textContent = 'Copy CPA Summary'; }, 2200);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(markCopied).catch(function () {
+              try {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                markCopied();
+              } catch (e) {}
+            });
+          } else {
+            try {
+              var ta2 = document.createElement('textarea');
+              ta2.value = text;
+              ta2.style.position = 'fixed';
+              ta2.style.opacity = '0';
+              document.body.appendChild(ta2);
+              ta2.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta2);
+              markCopied();
+            } catch (e) {}
+          }
+        });
+      }
+    })();
+  </script>
+</BaseLayout>

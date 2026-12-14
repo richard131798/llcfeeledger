@@ -1,0 +1,111 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { DATA_AUDIT_DATE } from '../data/states';
+
+const effectiveDate = 'December 1, 2026';
+---
+<BaseLayout
+  title={`Terms of Service | ${SITE.name}`}
+  description={`Terms of Service for ${SITE.name}: non-legal-advice statutory fee disclaimer, FTC affiliate disclosure, embeddable widget terms, and limitation of liability.`}
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8 text-[15px] leading-relaxed" style="color:var(--ink-secondary)">
+    <header class="border-b pb-6 space-y-2" style="border-color:var(--gold-hairline)">
+      <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.18em]" style="color:var(--gold)">
+        Legal Agreement
+      </p>
+      <h1 class="font-serif text-4xl sm:text-5xl font-normal tracking-tight" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        Terms of Service
+      </h1>
+      <p class="font-mono text-xs" style="color:var(--ink-muted)">
+        Effective Date: {effectiveDate} · Applies to {SITE.name} ({SITE.domain})
+      </p>
+    </header>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        1. Acceptance of Terms
+      </h2>
+      <p>
+        By accessing or using {SITE.name} (<strong style="color:var(--ink-primary)">{SITE.domain}</strong>), our 5-year LLC fee vault, our read-only MCP endpoint (<code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">/mcp</code>), or our embeddable iframe widget, you agree to these Terms of Service along with our{' '}
+        <a href="/privacy/" class="font-semibold underline underline-offset-4" style="color:var(--gold)">Privacy Policy</a> and{' '}
+        <a href="/refund/" class="font-semibold underline underline-offset-4" style="color:var(--gold)">Affiliate Disclosure &amp; Refund Policy</a>. If you do not agree, discontinue use of the site immediately.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        2. Service Scope &amp; Permitted License
+      </h2>
+      <p>
+        {SITE.name} provides free browser-based 5-year US LLC statutory fee modeling, 50-state + D.C. fee schedules, head-to-head state comparisons, and founder handbooks with zero signup required.
+      </p>
+      <p>
+        You are granted a free, non-exclusive license to use the site, export personal or internal-business summaries, query our read-only MCP endpoint within published rate limits (30 requests/minute/IP), and embed our official <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">?embed=1</code> widget with attribution intact. You may not bulk-scrape, mirror, or republish {SITE.name} datasets, comparison matrices, or source code as a competing product.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        3. Free Access, FTC Affiliate Disclosure &amp; Third-Party Services
+      </h2>
+      <p>
+        Core calculators, state ledgers, and handbooks on {SITE.name} are provided free of charge. {SITE.name} is reader-supported and displays clearly disclosed partner referral links (routed via <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">/api/go</code> with <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">rel="sponsored nofollow noopener"</code>) and optional contextual ads. When you click a third-party LLC formation service, Registered Agent, or banking link, we may earn a commission at zero extra cost to you.
+      </p>
+      <p>
+        {SITE.name} does not process LLC filings or collect payment for third-party services. Any filing order, Registered Agent subscription, or bank account opened on a partner site is governed solely by that provider's terms and refund policy. See our{' '}
+        <a href="/refund/" class="font-semibold underline underline-offset-4" style="color:var(--gold)">Affiliate Disclosure &amp; Refund Policy</a>.
+      </p>
+    </section>
+
+    <section class="rounded-xl p-5 sm:p-6 space-y-3" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline-strong)">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        4. Statutory Non-Legal &amp; Non-Tax Advice Disclaimer
+      </h2>
+      <p>
+        <strong style="color:var(--ink-primary)">Informational Ledger Only:</strong> {SITE.name} is an independent financial research and fee-modeling tool audited as of <strong style="color:var(--gold)">{DATA_AUDIT_DATE}</strong>. We are <strong style="color:var(--ink-primary)">not a law firm, CPA firm, tax advisor, or Registered Agent</strong>. Nothing on this site constitutes legal, tax, nexus, asset-protection, or regulatory advice.
+      </p>
+      <p>
+        State filing fees, franchise tax laws (such as Delaware HB 400 or California FTB assessments), publication rules, and foreign-qualification nexus thresholds can change by legislative action or county regulation. You remain solely responsible for verifying all filing deadlines, fee amounts, and legal obligations directly with official state agencies or licensed legal and tax professionals before taking action.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        5. Acceptable Use &amp; Breach Handling
+      </h2>
+      <p>You agree not to:</p>
+      <ul class="list-disc pl-5 space-y-1.5">
+        <li>Send abusive automated traffic, bypass rate limits on <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">/mcp</code> or <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">/api/*</code>, or attempt to disrupt site availability.</li>
+        <li>Strip attribution from embedded widgets or misrepresent {SITE.name} statutory models as official government filings or legal opinions.</li>
+        <li>Clone or redistribute the site's database, guides, or UI as a competing commercial directory.</li>
+      </ul>
+      <p>
+        <strong style="color:var(--ink-primary)">Enforcement:</strong> Upon detecting automated abuse or a material breach of these Terms, {SITE.name} may immediately rate-limit or block offending IPs/clients without prior notice. If you believe an access restriction was applied in error, appeal within 14 days via{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline underline-offset-4" style="color:var(--gold)">{SITE.email}</a>.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        6. Disclaimer of Warranties &amp; Limitation of Liability
+      </h2>
+      <p>
+        <strong style="color:var(--ink-primary)">"AS IS" Disclaimer:</strong> To the maximum extent permitted by law, {SITE.name} is provided <strong style="color:var(--ink-primary)">"AS IS" and "AS AVAILABLE"</strong> without warranties of any kind, express or implied, including implied warranties of merchantability, fitness for a particular purpose, accuracy, or uninterrupted availability.
+      </p>
+      <p>
+        <strong style="color:var(--ink-primary)">Limitation of Liability:</strong> To the fullest extent permitted by applicable law, neither {SITE.name} nor its operators or contributors shall be liable for any indirect, incidental, special, consequential, or punitive damages — including state late penalties, administrative dissolution, tax assessments, lost profits, or business interruption — arising from your reliance on our calculators or guides. Our aggregate liability for any claim relating to these Terms shall not exceed the amount you actually paid to {SITE.name} during the <strong style="color:var(--ink-primary)">twelve (12) months</strong> preceding the claim (or <strong style="color:var(--ink-primary)">$10.00 USD</strong>, whichever is greater).
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        7. Intellectual Property, Updates &amp; Contact
+      </h2>
+      <p>
+        All original software, visual design, editorial commentary, and structured comparisons belong to {SITE.name}. We may update these Terms from time to time as reflected by the effective date above. For legal notices or corrections, email{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline underline-offset-4" style="color:var(--gold)">{SITE.email}</a>.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

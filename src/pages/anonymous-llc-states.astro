@@ -1,0 +1,405 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import LedgerEmailCapture from '../components/LedgerEmailCapture.astro';
+import { SITE } from '../config/site';
+import {
+  ALL_US_STATES,
+  STATES,
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  calculateStructure,
+  getOfficialSource,
+  fmtUsd,
+} from '../data/states';
+import { AFFILIATE_PARTNERS } from '../data/affiliates';
+
+const pageTitle = 'Anonymous LLC States 2026: WY vs NM vs DE vs NV Cost';
+const pageDesc =
+  '2026 anonymous LLC states ranked by 5-year cost: New Mexico ($50), Wyoming ($340), South Dakota ($350), Nevada ($1,825), Delaware ($2,110). Privacy limits & laws.';
+
+const anonRows = ALL_US_STATES.filter((s) => s.privacy >= 4)
+  .map((s) => ({
+    state: s,
+    dom: calculateStructure(s.code, s.code, 150000, 5, false),
+    intl: calculateStructure(s.code, 'INTL', 150000, 5, true),
+    source: getOfficialSource(s.code),
+  }))
+  .sort((a, b) => a.dom.total - b.dom.total);
+
+const nmRow = anonRows.find((r) => r.state.code === 'NM')!;
+const wyRow = anonRows.find((r) => r.state.code === 'WY')!;
+const sdRow = anonRows.find((r) => r.state.code === 'SD')!;
+const nvRow = anonRows.find((r) => r.state.code === 'NV')!;
+const deRow = anonRows.find((r) => r.state.code === 'DE')!;
+
+const northwest = AFFILIATE_PARTNERS[0];
+const northwestHref = '/api/go?p=northwest&pos=anon_hub';
+
+const faqs = [
+  {
+    q: 'Which US states allow a truly anonymous LLC in 2026?',
+    a: `Five US jurisdictions score 4/5 or 5/5 for public-record privacy in 2026: New Mexico (${fmtUsd(nmRow.dom.total)}/5yr statutory), Wyoming (${fmtUsd(wyRow.dom.total)}/5yr), South Dakota (${fmtUsd(sdRow.dom.total)}/5yr), Nevada (${fmtUsd(nvRow.dom.total)}/5yr), and Delaware (${fmtUsd(deRow.dom.total)}/5yr after HB 400). New Mexico and Wyoming lead at 5/5 because neither publishes member or manager names on formation articles.`,
+  },
+  {
+    q: 'Does an anonymous LLC hide my ownership from the IRS or US banks?',
+    a: 'No. LLC anonymity applies strictly to public Secretary of State search portals. The IRS receives your legal name and SSN/ITIN or foreign passport via Form SS-4 (EIN) and annual tax returns (Schedule C, Form 1065, or Form 5472), and every US bank or payment processor (Mercury, Relay, Stripe) verifies beneficial owners under federal KYC/AML law.',
+  },
+  {
+    q: 'Is Wyoming or New Mexico better for an anonymous LLC?',
+    a: `New Mexico saves ${fmtUsd(wyRow.dom.total - nmRow.dom.total)} over 5 years (${fmtUsd(nmRow.dom.total)} statutory / ${fmtUsd(nmRow.intl.total)} w/ $${RA_ANNUAL_FEE}/yr RA vs. Wyoming's ${fmtUsd(wyRow.dom.total)} / ${fmtUsd(wyRow.intl.total)}) and charges $0/yr with zero annual reports. Wyoming wins when you want explicitly codified single-member charging order protection (W.S. §17-29-503) and 0% state income tax.`,
+  },
+  {
+    q: 'Can I live in California or Texas and stay anonymous with a single Wyoming LLC?',
+    a: 'No. Operating a Wyoming LLC physically from California, Texas, New York, or Florida triggers mandatory home-state Foreign Qualification, which requires filing a public home-state registration and paying both states simultaneously. True privacy for a US resident requires a two-tier structure (a Wyoming holding LLC owning a domestic operating LLC).',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Anonymous LLC States', item: `${SITE.url}/anonymous-llc-states/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/anonymous-llc-states/`}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: 'Wyoming vs. New Mexico Audit', desc: 'Exact 5-year math ($340 vs $50) and charging-order comparison.', href: '/compare/wyoming-vs-new-mexico/', label: 'Compare WY vs NM →' },
+    { title: 'Non-US Founder US LLC Guide', desc: 'Zero Foreign Qualification states + IRS Form 5472 rules.', href: '/non-us-founder-llc/', label: 'Non-US Guide →' },
+    { title: 'Model Privacy in 5-Year Vault', desc: 'Test Wyoming, New Mexico, Delaware, or your home state live.', href: '/?f=WY&h=INTL#vault', label: 'Open Vault →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero + Front-Loaded Verdict -->
+    <section data-track-sec="anon-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-8 sm:pt-12">
+      <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/" class="hover:underline" style="color:var(--gold)">Home</a>
+        <span>/</span>
+        <span>Anonymous LLC States (2026)</span>
+      </nav>
+
+      <div class="space-y-5 pb-8 border-b" style="border-color:var(--gold-hairline)">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">
+          <span>{DATA_AUDIT_DATE} Privacy &amp; Statutory Audit</span>
+          <span style="color:var(--gold-hairline-strong)">•</span>
+          <span>All {anonRows.length} High-Privacy Jurisdictions Ranked</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Anonymous LLC States 2026: WY vs. NM vs. DE vs. NV Cost Audit
+        </h1>
+
+        <div class="rounded-2xl p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+          <div class="lg:col-span-8 space-y-2">
+            <div class="inline-flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em] font-bold" style="color:var(--jade)">
+              <span>2026 Privacy Verdict: New Mexico ({fmtUsd(nmRow.dom.total)}) &amp; Wyoming ({fmtUsd(wyRow.dom.total)}) Lead</span>
+            </div>
+            <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-primary)">
+              Only five US states deliver strong public-record LLC privacy in 2026, and the 5-year statutory spread between them exceeds <strong>42x</strong>. <strong>New Mexico</strong> is America’s cheapest anonymous LLC at <strong>{fmtUsd(nmRow.dom.total)}</strong> over 5 years ({fmtUsd(nmRow.intl.total)} with a ${RA_ANNUAL_FEE}/yr commercial Registered Agent) with zero annual reports. <strong>Wyoming</strong> costs <strong>{fmtUsd(wyRow.dom.total)}</strong> statutory ({fmtUsd(wyRow.intl.total)} w/ RA) and adds 0% state income tax plus statutory single-member charging order protection. By contrast, <strong>Nevada</strong> ({fmtUsd(nvRow.dom.total)} statutory) and <strong>Delaware</strong> ({fmtUsd(deRow.dom.total)} after HB 400’s $400/yr tax) burn {fmtUsd(nvRow.dom.total - wyRow.dom.total)} to {fmtUsd(deRow.dom.total - wyRow.dom.total)} extra over 5 years for weaker or identical privacy.
+            </p>
+          </div>
+
+          <div class="lg:col-span-4 space-y-2.5">
+            <a
+              href={northwestHref}
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="champagne-cta champagne-cta--primary w-full"
+              style="padding:12px 16px;font-size:13px;border-radius:12px"
+            >
+              Form Privately via {northwest.name} →
+            </a>
+            <a
+              href="/?f=WY&h=INTL#vault"
+              class="w-full inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+            >
+              Compare WY vs NM vs DE in 5-Yr Vault →
+            </a>
+            <p class="text-[10.5px] leading-snug" style="color:var(--ink-muted)">
+              Sponsored partner link ({northwest.priceHint}): Northwest lists their own physical street address on public SOS filings by default. We may earn a referral fee at zero cost to you.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ranked Comparison Table -->
+    <section data-track-sec="anon-ranking-table" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color:var(--gold-hairline)">
+          <div>
+            <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Single Source of Truth · Audited {DATA_AUDIT_DATE}</div>
+            <h2 class="text-xl sm:text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              All {anonRows.length} High-Privacy Anonymous LLC States Ranked (5-Year Cost)
+            </h2>
+          </div>
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">Includes ${RA_ANNUAL_FEE}/yr commercial RA column</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[740px] text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase border-b" style="background:var(--bg-recess);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3.5 px-5">Rank &amp; State</th>
+                <th class="py-3.5 px-3 text-right">Yr-1 Filing</th>
+                <th class="py-3.5 px-3 text-right">Annual / Tax</th>
+                <th class="py-3.5 px-3 text-right">5-Yr Statutory</th>
+                <th class="py-3.5 px-3 text-right">5-Yr w/ RA</th>
+                <th class="py-3.5 px-3 text-center">Privacy / Shield</th>
+                <th class="py-3.5 px-5">Public Filing Rule</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+              {anonRows.map((row, idx) => (
+                <tr>
+                  <td class="py-3.5 px-5 font-semibold">
+                    <span class="font-mono text-xs mr-2" style="color:var(--gold)">#{idx + 1}</span>
+                    <a href={`/state/${row.state.slug}/`} class="hover:underline" style="color:var(--ink-primary)">
+                      {row.state.name} ({row.state.code})
+                    </a>
+                  </td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-secondary)">{fmtUsd(row.state.filing)}</td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-secondary)">
+                    {row.state.minTax > 0 ? `${fmtUsd(row.state.minTax)}/yr tax` : `${fmtUsd(row.state.annual)}/yr`}
+                  </td>
+                  <td class="py-3.5 px-3 text-right font-mono font-bold" style={`color:${row.dom.total <= 350 ? 'var(--jade)' : 'var(--amber)'}`}>
+                    {fmtUsd(row.dom.total)}
+                  </td>
+                  <td class="py-3.5 px-3 text-right font-mono font-semibold" style="color:var(--gold)">
+                    {fmtUsd(row.intl.total)}
+                  </td>
+                  <td class="py-3.5 px-3 text-center font-mono text-xs" style="color:var(--ink-secondary)">
+                    {row.state.privacy}/5 · {row.state.protection}/5
+                  </td>
+                  <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">
+                    {row.state.code === 'NM' && 'No member names, no annual report, permanent single filing.'}
+                    {row.state.code === 'WY' && 'No member/manager names on Articles; only organizer & RA listed.'}
+                    {row.state.code === 'SD' && 'Manager-managed option keeps passive members off public index.'}
+                    {row.state.code === 'NV' && 'Requires public Initial & Annual List of Managers ($150/yr).'}
+                    {row.state.code === 'DE' && 'No members listed on Certificate of Formation; $400/yr HB 400 tax.'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- What Anonymity Does and Does NOT Shield -->
+    <section data-track-sec="anon-reality-check" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="rounded-2xl p-6 space-y-3" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--jade)">What Anonymous LLCs Actually Shield</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Real Public-Record Privacy Wins
+        </h2>
+        <ul class="space-y-2 text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li><strong style="color:var(--ink-primary)">Secretary of State Databases:</strong> Anyone searching your LLC name on New Mexico or Wyoming SOS portals sees only your commercial Registered Agent — never your personal name.</li>
+          <li><strong style="color:var(--ink-primary)">Home Address Protection:</strong> Using a privacy-by-default Registered Agent keeps your residential street address off OpenCorporates, Google search indexes, and data-broker scrapers.</li>
+          <li><strong style="color:var(--ink-primary)">Frivolous Litigation Deterrence:</strong> Contingent-fee plaintiffs run quick asset searches before filing nuisance suits; keeping real estate or IP holdings off public ownership registries removes low-hanging targets.</li>
+          <li><strong style="color:var(--ink-primary)">Creator &amp; Executive Safety:</strong> Public creators, founders, and high-visibility professionals avoid doxxing on invoices, vendor W-9 workflows, and domain registries.</li>
+        </ul>
+      </div>
+
+      <div class="rounded-2xl p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">What Anonymity NEVER Shields</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Four Legal Boundaries Promoters Hide
+        </h2>
+        <ul class="space-y-2 text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li><strong style="color:var(--ink-primary)">IRS &amp; Federal Tax Reporting:</strong> Your EIN application (Form SS-4), personal Schedule C/K-1, and Non-US Form 5472 disclose beneficial ownership directly to the IRS.</li>
+          <li><strong style="color:var(--ink-primary)">US Banks &amp; Payment Processors:</strong> Federal Know-Your-Customer (KYC) rules require Mercury, Relay, Chase, and Stripe to verify government ID for every 25%+ beneficial owner.</li>
+          <li><strong style="color:var(--ink-primary)">Court Subpoenas &amp; Discovery:</strong> A lawful court order can compel your Registered Agent or bank to produce ownership records during active litigation.</li>
+          <li><strong style="color:var(--ink-primary)">Home-State Foreign Qualification:</strong> If you live in California, Texas, New York, or Florida and operate a single Wyoming LLC locally, your home-state Foreign LLC filing exposes your name or manager anyway.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Jurisdiction Deep Dive & Cross-Links -->
+    <section data-track-sec="anon-jurisdiction-notes" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 space-y-5">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Jurisdiction-by-Jurisdiction Selection Rules</div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          How to Pick Between New Mexico, Wyoming, Delaware &amp; Nevada
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          <div class="rounded-xl p-4 space-y-2" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <h3 class="text-base font-semibold" style="color:var(--ink-primary)">
+              1. <a href="/state/new-mexico/" class="hover:underline" style="color:var(--jade)">New Mexico ({fmtUsd(nmRow.dom.total)} / {fmtUsd(nmRow.intl.total)} w/ RA)</a>
+            </h3>
+            <p>
+              Best for lean solo projects, multi-entity testing portfolios, and founders who want zero annual state report calendars. You pay $50 once to the New Mexico Secretary of State, file zero annual reports forever, and never publish member names. The trade-off: New Mexico has thinner single-member asset-protection case law than Wyoming and levies 1.7%–5.9% tax on New Mexico-sourced income.
+            </p>
+            <a href="/compare/wyoming-vs-new-mexico/" class="inline-block font-mono text-xs hover:underline" style="color:var(--gold)">
+              Read Wyoming vs. New Mexico full audit →
+            </a>
+          </div>
+
+          <div class="rounded-xl p-4 space-y-2" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <h3 class="text-base font-semibold" style="color:var(--ink-primary)">
+              2. <a href="/state/wyoming/" class="hover:underline" style="color:var(--jade)">Wyoming ({fmtUsd(wyRow.dom.total)} / {fmtUsd(wyRow.intl.total)} w/ RA)</a>
+            </h3>
+            <p>
+              The default 2026 privacy leader for serious operating businesses, Non-US founders, and holding companies. Wyoming combines $100 formation, $60/yr minimum annual license tax, 0% personal and corporate income tax, and explicitly codified single-member charging order protection (W.S. §17-29-503). For an extra $290 over 5 years versus New Mexico, you get America’s gold-standard privacy + creditor shield combo.
+            </p>
+            <a href="/compare/wyoming-vs-delaware/" class="inline-block font-mono text-xs hover:underline" style="color:var(--gold)">
+              Read Wyoming vs. Delaware HB 400 audit →
+            </a>
+          </div>
+
+          <div class="rounded-xl p-4 space-y-2" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <h3 class="text-base font-semibold" style="color:var(--ink-primary)">
+              3. <a href="/state/delaware/" class="hover:underline" style="color:var(--amber)">Delaware ({fmtUsd(deRow.dom.total)} / {fmtUsd(deRow.intl.total)} w/ RA)</a>
+            </h3>
+            <p>
+              Delaware omits member names on its Certificate of Formation, but House Bill 400 lifted its flat annual LLC tax from $300 to <strong>$400/yr due June 1</strong>. Paying {fmtUsd(deRow.dom.total - wyRow.dom.total)} more than Wyoming over 5 years makes zero mathematical sense for privacy alone — reserve Delaware for institutional joint ventures or venture-backed C-Corps.
+            </p>
+            <a href="/handbook/delaware-400-llc-tax-hb400-2026/" class="inline-block font-mono text-xs hover:underline" style="color:var(--gold)">
+              Read Delaware HB 400 $400 tax audit →
+            </a>
+          </div>
+
+          <div class="rounded-xl p-4 space-y-2" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <h3 class="text-base font-semibold" style="color:var(--ink-primary)">
+              4. <a href="/state/nevada/" class="hover:underline" style="color:var(--amber)">Nevada ({fmtUsd(nvRow.dom.total)} / {fmtUsd(nvRow.intl.total)} w/ RA)</a>
+            </h3>
+            <p>
+              Nevada’s reputation as an anonymous haven is outdated and overpriced. Nevada requires an Initial List ($150) and State Business License ($200) on top of $75 Articles ($425 Year-1) plus $350/yr every year thereafter — AND requires listing managers or managing members publicly unless you pay extra for nominee services. Wyoming beats Nevada by {fmtUsd(nvRow.dom.total - wyRow.dom.total)} over 5 years.
+            </p>
+            <a href="/compare/wyoming-vs-nevada/" class="inline-block font-mono text-xs hover:underline" style="color:var(--gold)">
+              Read Wyoming vs. Nevada $1,485 spread →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- When to Walk Away -->
+    <section data-track-sec="anon-walk-away" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">When to Walk Away From an Anonymous LLC</div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Skip Out-of-State Anonymous Formation If Any of These Apply
+        </h2>
+        <ul class="space-y-2 text-sm leading-relaxed" style="color:var(--ink-primary)">
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>You live in a US state and want a single low-cost operating LLC:</strong> Forming in Wyoming while living in California, Texas, New York, or Florida triggers home-state Foreign Qualification — wasting $965 to $2,735+ over 5 years without hiding your home-state filing. Use a local commercial Registered Agent in your home state instead.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>You think anonymity avoids federal or state taxes:</strong> Pass-through LLC profits are taxed where you reside and perform services; anonymous Secretary of State records provide $0 of tax reduction.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>You are paying $1,000+ for "nominee manager" packages in Nevada:</strong> Standard Wyoming or New Mexico formation via a privacy-by-default Registered Agent costs a fraction of Nevada’s $1,825 statutory baseline.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Official .gov Sources -->
+    <section data-track-sec="anon-sources" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Primary Statutory Citations</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Verified Official .gov Secretary of State &amp; IRS Sources
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          {anonRows.map((row) => (
+            <div class="rounded-xl p-3.5 space-y-1.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+              <div class="font-mono font-semibold" style="color:var(--gold)">{row.state.name} ({row.state.code})</div>
+              <a href={row.source.url} target="_blank" rel="noopener noreferrer" class="block font-medium hover:underline" style="color:var(--ink-primary)">
+                {row.source.label} ↗
+              </a>
+              <p style="color:var(--ink-muted)">{row.source.statute}</p>
+            </div>
+          ))}
+          <div class="rounded-xl p-3.5 space-y-1.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <div class="font-mono font-semibold" style="color:var(--gold)">Federal IRS Disclosure</div>
+            <a href={STATES.INTL ? getOfficialSource('INTL').url : 'https://www.irs.gov/forms-pubs/about-form-5472'} target="_blank" rel="noopener noreferrer" class="block font-medium hover:underline" style="color:var(--ink-primary)">
+              IRS Form 5472 Official Guidance (irs.gov) ↗
+            </a>
+            <p style="color:var(--ink-muted)">{getOfficialSource('INTL').statute}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQs -->
+    <section data-track-sec="anon-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Anonymous LLC FAQ (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {faqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing Winner-First Action Card + Email Capture -->
+    <section data-track-sec="anon-closing" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-6">
+      <div class="rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+        <div class="space-y-1.5 max-w-2xl">
+          <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--jade)">Recommended Privacy-by-Default Filing Partner</div>
+          <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Keep Your Home Address Off Wyoming or New Mexico Public Records
+          </h2>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+            {northwest.name} ({northwest.priceHint}) lists their own physical street address on public Secretary of State filings by default and locks flat ${northwest.raRenewalYearly}/yr Registered Agent renewals without upsell traps.
+          </p>
+          <p class="text-[10.5px]" style="color:var(--ink-muted)">
+            FTC Disclosure: Sponsored partner link routed via <code>/api/go</code>; we may earn a referral fee at zero extra cost to you. Statutory state fees are identical when filing directly.
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+          <a
+            href={northwestHref}
+            rel="sponsored nofollow noopener"
+            target="_blank"
+            class="champagne-cta champagne-cta--primary"
+            style="padding:12px 18px;font-size:13px;border-radius:12px"
+          >
+            File WY / NM via {northwest.name} →
+          </a>
+          <a
+            href="/compare/wyoming-vs-new-mexico/"
+            class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition"
+            style="background:var(--bg-recess);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+          >
+            Compare WY ($340) vs NM ($50) →
+          </a>
+        </div>
+      </div>
+
+      <LedgerEmailCapture
+        compact={true}
+        contextTitle="2026 Anonymous LLC States 5-Year Cost Ledger"
+        contextUrl="/anonymous-llc-states/"
+      />
+    </section>
+  </div>
+</BaseLayout>

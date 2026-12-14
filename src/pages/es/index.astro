@@ -1,0 +1,1078 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  ALL_US_STATES,
+  STATES,
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  calculateStructure,
+  fmtUsd,
+} from '../../data/states';
+import {
+  buildHreflang,
+  getEsStateName,
+  getEsStateShort,
+  getEsCadence,
+  ES_PARTNERS,
+} from '../../lib/i18n-es';
+
+const POPULAR_CODES = ['WY', 'NM', 'DE', 'FL', 'TX', 'CA', 'NY', 'NV'] as const;
+
+const popularCards = POPULAR_CODES.map((code) => {
+  const s = STATES[code];
+  const dom = calculateStructure(code, code, 100000, 5, false);
+  const intl = calculateStructure(code, 'INTL', 100000, 5, true);
+  return {
+    state: s,
+    esName: getEsStateName(code),
+    cadence: getEsCadence(s),
+    fiveYearStatutory: dom.total,
+    fiveYearIntl: intl.total,
+    year1: dom.year1Cash,
+    recurring: dom.annualBurn,
+  };
+});
+
+// Initial SSR state: Non-US LatAm/Spain founder forming in Wyoming (5 years, RA included)
+const initCalc = calculateStructure('WY', 'INTL', 100000, 5, true);
+const wy5 = calculateStructure('WY', 'WY', 100000, 5, false).total; // $340
+const wy5Intl = calculateStructure('WY', 'INTL', 100000, 5, true).total; // $965
+const nm5 = calculateStructure('NM', 'NM', 100000, 5, false).total; // $50
+const nm5Intl = calculateStructure('NM', 'INTL', 100000, 5, true).total; // $675
+const de5 = calculateStructure('DE', 'DE', 100000, 5, false).total; // $2,110
+const de5Intl = calculateStructure('DE', 'INTL', 100000, 5, true).total; // $2,735
+const fl5 = calculateStructure('FL', 'FL', 100000, 5, false).total; // $680
+const tx5 = calculateStructure('TX', 'TX', 100000, 5, false).total; // $300
+const ca5 = calculateStructure('CA', 'CA', 100000, 5, false).total; // $4,130
+const wyInCaRa = calculateStructure('WY', 'CA', 100000, 5, true).total; // $5,720
+const caDomRa = calculateStructure('CA', 'CA', 100000, 5, true).total; // $4,755
+const wyCaWaste = wyInCaRa - caDomRa; // $965
+
+const statesSortedEs = [...ALL_US_STATES]
+  .map((s) => ({
+    code: s.code,
+    slug: s.slug,
+    esName: getEsStateName(s.code),
+    esShort: getEsStateShort(s.code),
+    filing: s.filing,
+    annual: s.annual,
+    minTax: s.minTax,
+    foreignQual: s.foreignQual,
+    pubFee: s.pubFee,
+    privacy: s.privacy,
+    protection: s.protection,
+  }))
+  .sort((a, b) => a.esName.localeCompare(b.esName, 'es'));
+
+// Compact SSOT map for client-side live calculator (100% synced with states.ts)
+const clientStatesMap: Record<string, {
+  code: string;
+  slug: string;
+  name: string;
+  short: string;
+  filing: number;
+  annual: number;
+  minTax: number;
+  foreignQual: number;
+  pubFee: number;
+  privacy: number;
+  protection: number;
+}> = {
+  INTL: {
+    code: 'INTL',
+    slug: 'international',
+    name: getEsStateName('INTL'),
+    short: 'No residente',
+    filing: 0,
+    annual: 0,
+    minTax: 0,
+    foreignQual: 0,
+    pubFee: 0,
+    privacy: 5,
+    protection: 4,
+  },
+};
+for (const st of statesSortedEs) {
+  clientStatesMap[st.code] = {
+    code: st.code,
+    slug: st.slug,
+    name: st.esName,
+    short: st.esShort,
+    filing: st.filing,
+    annual: st.annual,
+    minTax: st.minTax,
+    foreignQual: st.foreignQual,
+    pubFee: st.pubFee,
+    privacy: st.privacy,
+    protection: st.protection,
+  };
+}
+
+const calcBootJson = JSON.stringify({
+  raFee: RA_ANNUAL_FEE,
+  states: clientStatesMap,
+});
+
+const partnerRows = [
+  {
+    name: 'Trámite Directo (Secretaría de Estado)',
+    badge: 'Sin Comisión',
+    y1: '$0 USD',
+    renewal: '$0/año (auto-agente)',
+    fiveYr: '$0 USD',
+    note: 'Solo tarifas estatales (requiere dirección física local)',
+    bestFor: 'Residentes en EE. UU. cómodos publicando su dirección local',
+    href: '/es/estados/',
+    cta: 'Ver portales .gov →',
+    isAffiliate: false,
+    isDiy: true,
+    isPrimary: false,
+  },
+  {
+    name: ES_PARTNERS.northwest.name,
+    badge: ES_PARTNERS.northwest.badge,
+    y1: '$39 (+ 1.er año AR)',
+    renewal: '$125/año AR (Años 2–5)',
+    fiveYr: '$539 USD',
+    note: '$39 + 4 × $125',
+    bestFor: 'Fundadores no residentes y LLC anónimas en Wyoming o Nuevo México',
+    href: '/api/go?p=northwest&pos=es_home',
+    cta: ES_PARTNERS.northwest.cta,
+    isAffiliate: true,
+    isDiy: false,
+    isPrimary: true,
+  },
+  {
+    name: ES_PARTNERS.bizee.name,
+    badge: ES_PARTNERS.bizee.badge,
+    y1: '$0 (+ 1.er año AR gratis)',
+    renewal: '$119/año AR (Años 2–5)',
+    fiveYr: '$476 USD',
+    note: '$0 + 4 × $119',
+    bestFor: 'Emprendedores buscando el menor desembolso inicial en EE. UU.',
+    href: '/api/go?p=bizee&pos=es_home',
+    cta: ES_PARTNERS.bizee.cta,
+    isAffiliate: true,
+    isDiy: false,
+    isPrimary: false,
+  },
+  {
+    name: ES_PARTNERS.zenbusiness.name,
+    badge: ES_PARTNERS.zenbusiness.badge,
+    y1: '$0 plan Starter',
+    renewal: '$199/año AR (Años 2–5)',
+    fiveYr: '$796 USD',
+    note: '$0 + 4 × $199',
+    bestFor: 'Residentes en EE. UU. que desean recordatorios guiados',
+    href: '/api/go?p=zenbusiness&pos=es_home',
+    cta: ES_PARTNERS.zenbusiness.cta,
+    isAffiliate: true,
+    isDiy: false,
+    isPrimary: false,
+  },
+  {
+    name: ES_PARTNERS['stripe-atlas'].name,
+    badge: ES_PARTNERS['stripe-atlas'].badge,
+    y1: '$500 fijo (DE + EIN)',
+    renewal: '$100/año AR (Años 2–5)',
+    fiveYr: '$900 USD',
+    note: '$500 + 4 × $100',
+    bestFor: 'Startups de Latinoamérica/España que buscan Delaware C-Corp para VC',
+    href: '/api/go?p=stripe-atlas&pos=es_home',
+    cta: ES_PARTNERS['stripe-atlas'].cta,
+    isAffiliate: true,
+    isDiy: false,
+    isPrimary: false,
+  },
+];
+
+const faqs = [
+  {
+    q: '¿Conviene abrir una LLC en Wyoming o Nuevo México si vivo en Florida, Texas, California o Nueva York?',
+    a: `No. Si resides y diriges tu negocio físicamente desde California, Texas, Florida o Nueva York, tu estado exige registrar tu empresa foránea mediante Foreign Qualification. Por ejemplo, vivir en California con una LLC de Wyoming cuesta ${fmtUsd(wyInCaRa)} USD en 5 años (incluyendo el impuesto mínimo de $800/año del FTB de California) frente a ${fmtUsd(caDomRa)} USD formando directamente en California — un desperdicio de ${fmtUsd(wyCaWaste)} USD. En Texas la Foreign Qualification cuesta $750 USD frente a $300 USD del registro local.`,
+  },
+  {
+    q: '¿Cuál es el mejor estado para abrir una LLC en EE. UU. desde Latinoamérica o España en 2026?',
+    a: `Para fundadores no residentes sin oficina ni empleados en EE. UU., Wyoming (${fmtUsd(wy5Intl)} USD en 5 años incluyendo Agente Registrado a $${RA_ANNUAL_FEE}/año) es la opción más equilibrada por su anonimato 5/5, 0% impuesto estatal y protección legal de charging order. Si tu prioridad absoluta es el mínimo costo sin informes anuales, Nuevo México totaliza ${fmtUsd(nm5Intl)} USD en 5 años ($50 único estatal + $0/año en informes). Delaware subió a ${fmtUsd(de5Intl)} USD en 5 años tras la ley HB 400 ($400/año) y solo se justifica como C-Corp si vas a levantar inversión de Venture Capital.`,
+  },
+  {
+    q: '¿Puedo abrir una LLC en Estados Unidos y obtener mi EIN sin SSN ni visa?',
+    a: 'Sí. No necesitas ser ciudadano, residente ni tener número de Seguro Social (SSN) o ITIN para ser dueño al 100% de una LLC estadounidense. Tras constituir la LLC, solicitas el EIN (número fiscal federal) al IRS enviando el Formulario SS-4 por fax usando únicamente tu pasaporte vigente y el documento de constitución. Con la carta de confirmación CP-575 o 147C del IRS puedes aplicar a cuentas bancarias empresariales en dólares como Mercury o Relay.',
+  },
+  {
+    q: '¿Qué es el Formulario 5472 del IRS y por qué existe una multa de $25,000 USD?',
+    a: 'Bajo la sección IRC §6038A, toda LLC estadounidense de un solo miembro con 25% o más de propiedad extranjera debe presentar cada año antes del 15 de abril el Pro Forma Form 1120 acompañado del Formulario 5472 del IRS — incluso si facturó $0 USD o no tuvo ganancias. Cualquier aporte inicial (como pagar la tarifa estatal desde tu tarjeta personal) cuenta como transacción reportable. Omitirlo o presentarlo fuera de plazo activa una multa automática de $25,000 USD por año.',
+  },
+  {
+    q: '¿Qué diferencia hay entre el costo del Año 1 y el costo real a 5 años de una LLC?',
+    a: `Muchos rankings solo muestran la tarifa de registro del primer día y ocultan impuestos mínimos recurrentes. Kentucky cobra $40 USD al registrar pero suma $175 USD/año de impuesto LLET ($975 en 5 años); Delaware cobra $110 USD al registrar pero impone $400 USD/año fijos bajo HB 400 (${fmtUsd(de5)} USD en 5 años); Florida cobra $125 USD iniciales y $138.75 USD cada año (${fmtUsd(fl5)} USD en 5 años, con multa de $400 USD después del 1 de mayo).`,
+  },
+];
+
+const pageTitle = 'Calculadora de Costos LLC EE. UU. 2026 (50 Estados + 5 Años)';
+const pageDesc =
+  'Calcula el costo real a 5 años de abrir una LLC en EE. UU. en 2026: tarifas de 50 estados + D.C., trampa Foreign Qualification, Wyoming vs Nuevo México vs Delaware y guía sin SSN.';
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'LLC Fee Ledger — Calculadora de Costos LLC EE. UU. (Español)',
+    url: `${SITE.url}/es/`,
+    inLanguage: 'es',
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+    description: pageDesc,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'LLC Fee Ledger', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Español (Calculadora LLC 2026)', item: `${SITE.url}/es/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.a,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  lang="es"
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/es/`}
+  hreflangLinks={buildHreflang('/', '/es/')}
+  jsonLd={jsonLd}
+>
+  <div class="app-shell py-6 sm:py-8 space-y-12">
+    <!-- Above-the-Fold Hero + Interactive Spanish 5-Year LLC Calculator -->
+    <section id="calculadora" data-track-sec="es-calc-hero" class="space-y-5">
+      <div class="hero-banner">
+        <div class="space-y-2 max-w-2xl">
+          <div class="font-mono text-[11px] tracking-[0.14em] uppercase" style="color:var(--gold)">
+            Auditoría {DATA_AUDIT_DATE} · 50 Estados + D.C. · Sin Registro
+          </div>
+          <h1 class="hero-headline">
+            Calculadora Real de <em>Costos LLC</em> en EE. UU. a 5 Años
+          </h1>
+        </div>
+        <p class="hero-caption">
+          Cifras oficiales en <strong style="color:var(--ink-primary)">USD</strong> auditadas en {DATA_AUDIT_DATE}: incluye el aumento de <strong style="color:var(--ink-primary)">Delaware HB 400 ($400/año)</strong>, el piso de $800/año de California y la alerta automática de <strong style="color:var(--ink-primary)">Foreign Qualification</strong> para fundadores hispanos y no residentes.
+        </p>
+      </div>
+
+      <!-- Quick Scenario Presets -->
+      <div class="preset-strip" role="group" aria-label="Escenarios rápidos de fundadores">
+        <span class="preset-label">Escenarios:</span>
+        <button type="button" class="preset-pill active" data-preset-f="WY" data-preset-h="INTL" data-preset-ra="1">
+          LatAm / España → Wyoming
+        </button>
+        <button type="button" class="preset-pill" data-preset-f="NM" data-preset-h="INTL" data-preset-ra="1">
+          LatAm / España → Nuevo México
+        </button>
+        <button type="button" class="preset-pill" data-preset-f="FL" data-preset-h="FL" data-preset-ra="0">
+          Vivo en Florida → FL
+        </button>
+        <button type="button" class="preset-pill" data-preset-f="TX" data-preset-h="TX" data-preset-ra="0">
+          Vivo en Texas → TX
+        </button>
+        <button type="button" class="preset-pill" data-preset-f="WY" data-preset-h="CA" data-preset-ra="1">
+          Trampa: Vivo en CA → LLC en WY
+        </button>
+      </div>
+
+      <!-- Interactive Calculator Workspace -->
+      <div id="es-llc-calc" class="workspace-grid" data-calc-boot={calcBootJson}>
+        <!-- Left Column: Controls -->
+        <div class="vault-card control-deck">
+          <!-- 1. Residence State -->
+          <div>
+            <div class="section-eyebrow">
+              <label for="es-home-select" class="eyebrow-label">1. ¿Dónde vives u operas físicamente?</label>
+              <span class="eyebrow-hint">Define nexo fiscal</span>
+            </div>
+            <div class="select-wrap">
+              <select id="es-home-select" name="es_home_state" class="vault-select">
+                <option value="INTL" selected>No residente (Latinoamérica / España / Internacional)</option>
+                {statesSortedEs.map((st) => (
+                  <option value={st.code}>{st.esName} ({st.code})</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <!-- 2. Formation State Pills + Full Select -->
+          <div>
+            <div class="section-eyebrow">
+              <span class="eyebrow-label">2. Estado de constitución de tu LLC</span>
+              <span class="eyebrow-hint" id="es-form-code-hint">WY · Wyoming</span>
+            </div>
+            <div class="state-pills" role="group" aria-label="Estados populares de formación">
+              {POPULAR_CODES.map((code) => {
+                const s = STATES[code];
+                return (
+                  <button
+                    type="button"
+                    class={`state-pill ${code === 'WY' ? 'active' : ''}`}
+                    data-es-pill={code}
+                  >
+                    <div class="pill-top">
+                      <span class="pill-code">{code}</span>
+                      <span class="pill-fee">{fmtUsd(s.filing)}</span>
+                    </div>
+                    <span class="pill-name">{getEsStateShort(code)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div class="mt-2.5 select-wrap">
+              <label for="es-formation-select" class="sr-only">Elegir cualquiera de los 51 estados de EE. UU.</label>
+              <select id="es-formation-select" name="es_formation_state" class="vault-select">
+                {statesSortedEs.map((st) => (
+                  <option value={st.code} selected={st.code === 'WY'}>
+                    {st.esName} ({st.code}) — Registro {fmtUsd(st.filing)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <!-- 3. Horizon (1-5 Years) & Revenue Tier -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div class="section-eyebrow">
+                <label for="es-years-select" class="eyebrow-label">3. Horizonte</label>
+                <span class="eyebrow-hint" id="es-years-hint">5 años</span>
+              </div>
+              <select id="es-years-select" name="es_years" class="vault-select">
+                <option value="1">1 año</option>
+                <option value="2">2 años</option>
+                <option value="3">3 años</option>
+                <option value="4">4 años</option>
+                <option value="5" selected>5 años (Recomendado)</option>
+              </select>
+            </div>
+            <div>
+              <div class="section-eyebrow">
+                <label for="es-rev-select" class="eyebrow-label">4. Ingresos anuales</label>
+                <span class="eyebrow-hint">Afecta CA / NY</span>
+              </div>
+              <select id="es-rev-select" name="es_revenue" class="vault-select">
+                <option value="100000" selected>$100,000 USD / año</option>
+                <option value="250000">$250,000 USD / año</option>
+                <option value="500000">$500,000 USD / año</option>
+                <option value="1000000">$1,000,000 USD / año</option>
+                <option value="5000000">$5,000,000+ USD / año</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 4. Registered Agent Toggle -->
+          <div class="rounded-xl p-3.5 space-y-2" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-semibold" style="color:var(--ink-primary)">
+                  Agente Registrado comercial (${RA_ANNUAL_FEE} USD/año)
+                </div>
+                <div id="es-ra-sub" class="text-[11px]" style="color:var(--ink-muted)">
+                  Obligatorio por ley para no residentes o LLC fuera de tu estado
+                </div>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                <input
+                  id="es-ra-toggle"
+                  name="es_use_ra"
+                  type="checkbox"
+                  checked
+                  class="w-4 h-4 accent-[var(--gold)] cursor-pointer"
+                />
+                <span id="es-ra-state-lbl" class="font-mono text-xs font-semibold" style="color:var(--gold-bright)">Sí</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Live Valuation, Foreign Trap Alert & Breakdown -->
+        <div class="vault-card vault-card--hero p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <!-- Top Summary & Status -->
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span
+                id="es-status-badge"
+                class="font-mono text-[11px] uppercase tracking-wider px-3 py-1 rounded-full font-semibold"
+                style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)"
+              >
+                Estructura Limpia · Sin Foreign Qualification
+              </span>
+              <a
+                id="es-state-detail-link"
+                href="/es/estado/wyoming/"
+                class="font-mono text-xs font-semibold hover:underline"
+                style="color:var(--gold-bright)"
+              >
+                Ver auditoría de Wyoming →
+              </a>
+            </div>
+
+            <!-- Big Valuation + 3 KPIs -->
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+              <div>
+                <div id="es-total-label" class="font-mono text-[11px] uppercase tracking-[0.14em]" style="color:var(--ink-muted)">
+                  Costo total estimado en 5 años (USD)
+                </div>
+                <div id="es-total-val" class="font-mono text-4xl sm:text-5xl font-bold tracking-tight mt-1 tabular-nums" style="color:var(--gold-bright)">
+                  {fmtUsd(initCalc.total)}
+                </div>
+                <div id="es-total-sub" class="text-xs mt-1" style="color:var(--ink-secondary)">
+                  Wyoming (WY) · No residente · Incluye Agente Registrado ($125/año)
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 shrink-0">
+                <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+                  <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Desembolso Año 1</div>
+                  <div id="es-y1-val" class="font-mono text-lg font-bold mt-0.5 tabular-nums" style="color:var(--ink-primary)">
+                    {fmtUsd(initCalc.year1Cash)}
+                  </div>
+                </div>
+                <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+                  <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Costo Recurrente</div>
+                  <div id="es-burn-val" class="font-mono text-lg font-bold mt-0.5 tabular-nums" style="color:var(--ink-primary)">
+                    {fmtUsd(initCalc.annualBurn)}/año
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Foreign Qualification Warning / Optimal Box -->
+            <div id="es-trap-banner" class="mc-win-box p-4 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="es-trap-title" class="font-mono text-xs uppercase tracking-wider font-bold" style="color:var(--jade)">
+                  Sin nexo doméstico en EE. UU. ($0 Foreign Qualification)
+                </div>
+                <button
+                  id="es-fix-domestic-btn"
+                  type="button"
+                  class="hidden font-mono text-[11px] font-semibold px-3 py-1 rounded-full cursor-pointer"
+                  style="background:var(--gold);color:var(--accent-ink)"
+                >
+                  Cambiar a LLC doméstica →
+                </button>
+              </div>
+              <p id="es-trap-body" class="text-xs sm:text-[13px] leading-relaxed" style="color:var(--ink-secondary)">
+                Al operar desde fuera de EE. UU. sin oficina física ni empleados W-2 en territorio estadounidense, pagas tarifas en un solo estado. Recuerda presupuestar el cumplimiento anual del Formulario 5472 del IRS (vence el 15 de abril; multa de $25,000 USD si se omite).
+              </p>
+            </div>
+
+            <!-- Itemized Ledger Breakdown -->
+            <div class="rounded-xl overflow-hidden" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+              <div class="px-4 py-2.5 flex items-center justify-between font-mono text-[10.5px] uppercase tracking-wider" style="border-bottom:1px solid var(--gold-hairline-subtle);color:var(--gold)">
+                <span>Desglose Estatutario + Agente</span>
+                <span id="es-breakdown-years">Horizonte: 5 años</span>
+              </div>
+              <div id="es-breakdown-rows" class="divide-y text-xs sm:text-[13px]" style="border-color:var(--gold-hairline-subtle)">
+                <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+                  <span style="color:var(--ink-secondary)">Registro inicial estatal (Wyoming)</span>
+                  <span class="font-mono font-semibold" style="color:var(--ink-primary)">{fmtUsd(initCalc.fFiling)}</span>
+                </div>
+                <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+                  <span style="color:var(--ink-secondary)">Informes anuales (4 renovaciones × $60)</span>
+                  <span class="font-mono font-semibold" style="color:var(--ink-primary)">{fmtUsd(initCalc.fAnnualReports)}</span>
+                </div>
+                <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+                  <span style="color:var(--ink-secondary)">Agente Registrado obligatorio (5 años × $125)</span>
+                  <span class="font-mono font-semibold" style="color:var(--ink-primary)">{fmtUsd(initCalc.fRA)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Context-Matched Action Footer -->
+          <div class="pt-3 space-y-2.5" style="border-top:1px solid var(--gold-hairline-subtle)">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div class="space-y-0.5">
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--gold)" id="es-cta-eyebrow">
+                  Proveedor Recomendado · Privacidad + AR
+                </div>
+                <div class="text-xs" style="color:var(--ink-secondary)" id="es-cta-note">
+                  Northwest Registered Agent ($39 + tarifa estatal · 1.er año de AR incluido)
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  id="es-primary-cta"
+                  href="/api/go?p=northwest&pos=es_home"
+                  target="_blank"
+                  rel="sponsored nofollow noopener"
+                  class="champagne-cta champagne-cta--primary px-4 py-2.5 text-xs"
+                >
+                  Registrar con Northwest →
+                </a>
+                <a
+                  href="/api/go?p=mercury&pos=es_home_bank"
+                  target="_blank"
+                  rel="sponsored nofollow noopener"
+                  class="champagne-cta px-3.5 py-2.5 text-xs"
+                >
+                  Cuenta Bancaria Mercury →
+                </a>
+              </div>
+            </div>
+            <p class="text-[10.5px]" style="color:var(--ink-dim)">
+              Divulgación FTC: Los botones con enlaces <code>/api/go</code> son enlaces patrocinados de afiliado sin costo extra para ti. Las tarifas estatales oficiales son idénticas al tramitar directo en cada Secretaría de Estado.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 Flagship Spanish Navigation Cards (/es/estados/ & /es/llc-no-residentes/) -->
+    <section data-track-sec="es-hub-links" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <a
+        href="/es/estados/"
+        class="vault-card p-6 flex flex-col justify-between gap-4 transition hover:-translate-y-0.5 no-underline"
+      >
+        <div class="space-y-2">
+          <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">
+            Directorio Completo · 50 Estados + D.C.
+          </div>
+          <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Ranking de los 51 Estados: Tarifas LLC 2026
+          </h2>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+            Filtra y compara los 50 estados y el Distrito de Columbia por costo real a 5 años, estados con $0 de informe anual, anonimato de socios (4–5/5) y estados con 0% de impuesto sobre la renta.
+          </p>
+        </div>
+        <span class="font-mono text-xs font-semibold" style="color:var(--gold-bright)">
+          Explorar los 51 Estados →
+        </span>
+      </a>
+
+      <a
+        href="/es/llc-no-residentes/"
+        class="vault-card p-6 flex flex-col justify-between gap-4 transition hover:-translate-y-0.5 no-underline"
+      >
+        <div class="space-y-2">
+          <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--jade)">
+            Guía Latinoamérica &amp; España · Sin SSN
+          </div>
+          <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Abrir una LLC en EE. UU. siendo No Residente (2026)
+          </h2>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+            Comparativa real a 5 años entre Wyoming ({fmtUsd(wy5Intl)}), Nuevo México ({fmtUsd(nm5Intl)}) y Delaware ({fmtUsd(de5Intl)}), trámite de EIN sin SSN, alerta del Formulario 5472 ($25,000) y banca en dólares (Mercury/Relay).
+          </p>
+        </div>
+        <span class="font-mono text-xs font-semibold" style="color:var(--gold-bright)">
+          Leer Guía para No Residentes →
+        </span>
+      </a>
+    </section>
+
+    <!-- Top 8 Popular States Grid -->
+    <section data-track-sec="es-popular-states" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Los 8 Estados Más Buscados</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            Costo Estatutario a 5 Años en los Estados Clave (2026)
+          </h2>
+        </div>
+        <a href="/es/estados/" class="ghost-btn ghost-btn--gold">
+          Ver los 51 Estados →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {popularCards.map(({ state, esName, cadence, fiveYearStatutory, fiveYearIntl, year1, recurring }) => (
+          <a
+            href={`/es/estado/${state.slug}/`}
+            class="vault-card p-4 flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 no-underline"
+          >
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-semibold tracking-wider px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold-bright)">
+                  {state.code}
+                </span>
+                <span class="font-mono text-[11px]" style="color:var(--ink-muted)">
+                  Privacidad {state.privacy}/5
+                </span>
+              </div>
+              <h3 class="mt-2.5 text-lg font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+                LLC en {esName}
+              </h3>
+              <div class="mt-1 flex items-baseline gap-2">
+                <span class="font-mono text-2xl font-semibold tabular-nums" style={`color:${fiveYearStatutory <= 350 ? 'var(--jade)' : fiveYearStatutory >= 1000 ? 'var(--amber)' : 'var(--gold-bright)'}`}>
+                  {fmtUsd(fiveYearStatutory)}
+                </span>
+                <span class="text-[11px]" style="color:var(--ink-dim)">estatal / 5 años</span>
+              </div>
+              <p class="mt-1 text-[11px]" style="color:var(--ink-muted)">{cadence}</p>
+            </div>
+
+            <div class="pt-2.5 space-y-1 text-[11px]" style="border-top:1px solid var(--gold-hairline-subtle);color:var(--ink-secondary)">
+              <div class="flex justify-between font-mono">
+                <span style="color:var(--ink-muted)">Registro Año 1</span>
+                <span>{fmtUsd(year1)}</span>
+              </div>
+              <div class="flex justify-between font-mono">
+                <span style="color:var(--ink-muted)">Recurrente</span>
+                <span>{fmtUsd(recurring)}/año</span>
+              </div>
+              <div class="flex justify-between font-mono">
+                <span style="color:var(--ink-muted)">No residente (5 años)</span>
+                <span style="color:var(--gold-bright)">{fmtUsd(fiveYearIntl)}</span>
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Honest 5-Year Filing Partner Comparison Table -->
+    <section data-track-sec="es-partner-table" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Auditoría Transparente de Proveedores</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            Costo Real a 5 Años de Proveedores de Registro y Agente Registrado
+          </h2>
+        </div>
+        <span class="font-mono text-[11px]" style="color:var(--ink-muted)">
+          Excluye tarifas estatales (idénticas en todos)
+        </span>
+      </div>
+
+      <div class="vault-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="partner-cost-table">
+            <thead>
+              <tr>
+                <th>Proveedor / Ruta</th>
+                <th>Servicio Año 1</th>
+                <th>Renovación AR (Años 2–5)</th>
+                <th>Total 5 Años</th>
+                <th>Ideal Para</th>
+                <th class="text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {partnerRows.map((row) => (
+                <tr class={row.isDiy ? 'is-diy' : ''}>
+                  <td>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold" style="color:var(--ink-primary)">{row.name}</span>
+                      <span class={`partner-fit ${row.isDiy ? 'partner-fit--best' : ''}`}>{row.badge}</span>
+                    </div>
+                  </td>
+                  <td class="font-mono text-xs whitespace-nowrap">{row.y1}</td>
+                  <td class="font-mono text-xs whitespace-nowrap">{row.renewal}</td>
+                  <td class="whitespace-nowrap">
+                    <div class="font-mono text-sm font-bold" style={row.isDiy ? 'color:var(--jade)' : 'color:var(--gold-bright)'}>
+                      {row.fiveYr}
+                    </div>
+                    <div class="font-mono text-[10.5px]" style="color:var(--ink-dim)">{row.note}</div>
+                  </td>
+                  <td class="text-xs max-w-[260px]">{row.bestFor}</td>
+                  <td class="text-right whitespace-nowrap">
+                    {row.isAffiliate ? (
+                      <a
+                        href={row.href}
+                        target="_blank"
+                        rel="sponsored nofollow noopener"
+                        class={`champagne-cta ${row.isPrimary ? 'champagne-cta--primary' : ''}`}
+                      >
+                        {row.cta}
+                      </a>
+                    ) : (
+                      <a href={row.href} class="ghost-btn" style="padding:5px 11px;font-size:11px">
+                        {row.cta}
+                      </a>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="px-4 py-3 text-[11px] leading-relaxed" style="border-top:1px solid var(--gold-hairline-subtle);color:var(--ink-muted)">
+          <strong style="color:var(--ink-primary)">Nota FTC y Transparencia:</strong> Los servicios de "LLC a $0" monetizan a través de las renovaciones anuales del Agente Registrado ($119–$199 USD/año). Los enlaces marcados como patrocinados (<code style="color:var(--gold-bright)">/api/go</code>) son enlaces de afiliado sin costo adicional para ti.
+        </div>
+      </div>
+    </section>
+
+    <!-- Spanish FAQ Section -->
+    <section data-track-sec="es-faq" class="space-y-4 pb-6">
+      <div class="pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Respuestas Directas 2026</span>
+        <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+          Preguntas Frecuentes sobre Costos e Impuestos de una LLC en EE. UU.
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        {faqs.map((item, idx) => (
+          <details class="vault-card p-5 group" open={idx === 0}>
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-4">
+              <h3 class="text-base sm:text-lg font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+                {item.q}
+              </h3>
+              <span class="font-mono text-xs shrink-0" style="color:var(--gold-bright)">+</span>
+            </summary>
+            <p class="mt-3 pt-3 text-xs sm:text-[13px] leading-relaxed" style="border-top:1px solid var(--gold-hairline-subtle);color:var(--ink-secondary)">
+              {item.a}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var root = document.getElementById('es-llc-calc');
+      if (!root) return;
+      var boot = {};
+      try { boot = JSON.parse(root.getAttribute('data-calc-boot') || '{}'); } catch (e) { return; }
+      if (!boot.states) return;
+
+      var homeSel = document.getElementById('es-home-select');
+      var formSel = document.getElementById('es-formation-select');
+      var yearsSel = document.getElementById('es-years-select');
+      var revSel = document.getElementById('es-rev-select');
+      var raToggle = document.getElementById('es-ra-toggle');
+      var raStateLbl = document.getElementById('es-ra-state-lbl');
+      var raSub = document.getElementById('es-ra-sub');
+      var formCodeHint = document.getElementById('es-form-code-hint');
+      var yearsHint = document.getElementById('es-years-hint');
+      var statusBadge = document.getElementById('es-status-badge');
+      var stateDetailLink = document.getElementById('es-state-detail-link');
+      var totalLabel = document.getElementById('es-total-label');
+      var totalVal = document.getElementById('es-total-val');
+      var totalSub = document.getElementById('es-total-sub');
+      var y1Val = document.getElementById('es-y1-val');
+      var burnVal = document.getElementById('es-burn-val');
+      var trapBanner = document.getElementById('es-trap-banner');
+      var trapTitle = document.getElementById('es-trap-title');
+      var trapBody = document.getElementById('es-trap-body');
+      var fixDomBtn = document.getElementById('es-fix-domestic-btn');
+      var breakdownYears = document.getElementById('es-breakdown-years');
+      var breakdownRows = document.getElementById('es-breakdown-rows');
+      var ctaEyebrow = document.getElementById('es-cta-eyebrow');
+      var ctaNote = document.getElementById('es-cta-note');
+      var primaryCta = document.getElementById('es-primary-cta');
+      var pills = Array.prototype.slice.call(document.querySelectorAll('[data-es-pill]'));
+      var presets = Array.prototype.slice.call(document.querySelectorAll('[data-preset-f]'));
+
+      var raFee = boot.raFee || 125;
+
+      function fmt(n) {
+        var r = Math.round(Number(n) || 0);
+        return (r < 0 ? '-$' : '$') + Math.abs(r).toLocaleString('en-US');
+      }
+
+      function getRevSurcharge(code, rev) {
+        if (code === 'CA') {
+          if (rev >= 5000000) return { fee: 11790, label: 'Tarifa ingresos brutos CA ($5M+)' };
+          if (rev >= 1000000) return { fee: 6000, label: 'Tarifa ingresos brutos CA ($1M+)' };
+          if (rev >= 500000) return { fee: 2500, label: 'Tarifa ingresos brutos CA ($500k+)' };
+          if (rev >= 250000) return { fee: 900, label: 'Tarifa ingresos brutos CA ($250k+)' };
+          return { fee: 0, label: '' };
+        }
+        if (code === 'NY') {
+          if (rev >= 1000000) return { fee: 1500, label: 'Cuota anual NY IT-204-LL ($1M+)' };
+          if (rev >= 500000) return { fee: 500, label: 'Cuota anual NY IT-204-LL ($500k+)' };
+          if (rev >= 250000) return { fee: 175, label: 'Cuota anual NY IT-204-LL ($250k+)' };
+          if (rev >= 100000) return { fee: 50, label: 'Cuota anual NY IT-204-LL ($100k+)' };
+          return { fee: 25, label: 'Cuota anual NY IT-204-LL (<$100k)' };
+        }
+        return { fee: 0, label: '' };
+      }
+
+      function calcModel(fCode, hCode, rev, years, useRA) {
+        var f = boot.states[fCode] || boot.states.WY;
+        var h = boot.states[hCode] || boot.states.INTL;
+        var isTrap = hCode !== 'INTL' && fCode !== hCode;
+        var ren = Math.max(0, years - 1);
+
+        var fRev = getRevSurcharge(fCode, rev);
+        var fRevTotal = !isTrap && hCode !== 'INTL' ? fRev.fee * years : 0;
+        var fReqRA = useRA || isTrap || hCode === 'INTL';
+        var fRA = fReqRA ? raFee * years : 0;
+        var fAnnualTotal = f.annual * ren;
+        var fMinTotal = f.minTax * years;
+        var fTotal = f.filing + (f.pubFee || 0) + fAnnualTotal + fMinTotal + fRevTotal + fRA;
+
+        var hForeignQual = 0, hPub = 0, hAnnualTotal = 0, hMinTotal = 0, hRevTotal = 0, hRA = 0;
+        var hRev = { fee: 0, label: '' };
+        if (isTrap) {
+          hForeignQual = h.foreignQual;
+          hPub = h.pubFee || 0;
+          hAnnualTotal = h.annual * ren;
+          hMinTotal = h.minTax * years;
+          hRev = getRevSurcharge(hCode, rev);
+          hRevTotal = hRev.fee * years;
+          hRA = useRA ? raFee * years : 0;
+        }
+        var hTotal = hForeignQual + hPub + hAnnualTotal + hMinTotal + hRevTotal + hRA;
+
+        var y1 = f.filing + (f.pubFee || 0) + f.minTax + (!isTrap && hCode !== 'INTL' ? fRev.fee : 0) + (fReqRA ? raFee : 0);
+        var burn = f.annual + f.minTax + (!isTrap && hCode !== 'INTL' ? fRev.fee : 0) + (fReqRA ? raFee : 0);
+        if (isTrap) {
+          y1 += hForeignQual + hPub + h.minTax + hRev.fee + (useRA ? raFee : 0);
+          burn += h.annual + h.minTax + hRev.fee + (useRA ? raFee : 0);
+        }
+
+        return {
+          f: f,
+          h: h,
+          isTrap: isTrap,
+          years: years,
+          ren: ren,
+          fReqRA: fReqRA,
+          fAnnualTotal: fAnnualTotal,
+          fMinTotal: fMinTotal,
+          fRev: fRev,
+          fRevTotal: fRevTotal,
+          fRA: fRA,
+          hForeignQual: hForeignQual,
+          hPub: hPub,
+          hAnnualTotal: hAnnualTotal,
+          hMinTotal: hMinTotal,
+          hRev: hRev,
+          hRevTotal: hRevTotal,
+          hRA: hRA,
+          total: Math.round(fTotal + hTotal),
+          y1: Math.round(y1),
+          burn: Math.round(burn),
+        };
+      }
+
+      function addRow(rows, label, value, accent) {
+        var color = accent === 'amber' ? 'var(--amber)' : accent === 'jade' ? 'var(--jade)' : 'var(--ink-primary)';
+        rows.push(
+          '<div class="px-4 py-2.5 flex items-center justify-between gap-2">' +
+            '<span style="color:var(--ink-secondary)">' + label + '</span>' +
+            '<span class="font-mono font-semibold tabular-nums" style="color:' + color + '">' + value + '</span>' +
+          '</div>'
+        );
+      }
+
+      function render() {
+        var fCode = formSel ? formSel.value : 'WY';
+        var hCode = homeSel ? homeSel.value : 'INTL';
+        var years = Math.max(1, Math.min(5, Number(yearsSel ? yearsSel.value : 5) || 5));
+        var rev = Number(revSel ? revSel.value : 100000) || 100000;
+        var userRA = raToggle ? raToggle.checked : true;
+
+        var mustHaveRA = hCode === 'INTL' || hCode !== fCode;
+        var res = calcModel(fCode, hCode, rev, years, userRA);
+        var yrWord = years === 1 ? '1 año' : years + ' años';
+
+        pills.forEach(function (p) {
+          p.classList.toggle('active', p.getAttribute('data-es-pill') === fCode);
+        });
+        if (formCodeHint) formCodeHint.textContent = fCode + ' · ' + res.f.short;
+        if (yearsHint) yearsHint.textContent = yrWord;
+        if (raStateLbl) raStateLbl.textContent = res.fReqRA ? 'Sí' : 'No ($0)';
+        if (raSub) {
+          if (hCode === 'INTL') {
+            raSub.textContent = 'Obligatorio por ley para fundadores no residentes ($' + raFee + '/año)';
+          } else if (res.isTrap) {
+            raSub.textContent = 'Obligatorio en ' + res.f.short + ' (foráneo); opcional en ' + res.h.short;
+          } else {
+            raSub.textContent = userRA
+              ? 'Agente comercial para proteger tu dirección residencial ($' + raFee + '/año)'
+              : 'Auto-Agente ($0/año): puedes usar tu dirección física en ' + res.f.short;
+          }
+        }
+
+        if (totalLabel) totalLabel.textContent = 'Costo total estimado en ' + yrWord + ' (USD)';
+        if (totalVal) {
+          totalVal.textContent = fmt(res.total);
+          totalVal.style.color = res.isTrap ? 'var(--amber)' : 'var(--gold-bright)';
+        }
+        if (totalSub) {
+          totalSub.textContent =
+            res.f.name + ' (' + fCode + ') · ' +
+            (hCode === 'INTL' ? 'No residente' : 'Residente en ' + res.h.short) +
+            ' · ' + (res.fReqRA ? 'Con Agente Registrado ($' + raFee + '/año)' : 'Auto-Agente ($0/año)');
+        }
+        if (y1Val) y1Val.textContent = fmt(res.y1);
+        if (burnVal) burnVal.textContent = fmt(res.burn) + '/año';
+        if (breakdownYears) breakdownYears.textContent = 'Horizonte: ' + yrWord;
+
+        if (stateDetailLink) {
+          stateDetailLink.setAttribute('href', '/es/estado/' + res.f.slug + '/');
+          stateDetailLink.textContent = 'Ver auditoría de ' + res.f.short + ' →';
+        }
+
+        if (statusBadge && trapBanner && trapTitle && trapBody && fixDomBtn) {
+          if (res.isTrap) {
+            var domCompare = calcModel(hCode, hCode, rev, years, userRA);
+            var waste = res.total - domCompare.total;
+            statusBadge.textContent = 'Alerta · Trampa Foreign Qualification';
+            statusBadge.style.background = 'var(--amber-bg)';
+            statusBadge.style.color = 'var(--amber)';
+            statusBadge.style.borderColor = 'var(--amber-border)';
+
+            trapBanner.className = 'mc-trap-box p-4 space-y-2';
+            trapTitle.style.color = 'var(--amber)';
+            trapTitle.textContent = 'Trampa de Foreign Qualification detectada (+' + fmt(waste) + ' USD desperdiciados)';
+            trapBody.textContent =
+              'Si vives físicamente en ' + res.h.name + ' pero abres tu LLC en ' + res.f.name +
+              ', deberás pagar ' + fmt(res.hForeignQual) + ' USD de Foreign Qualification más informes y/o impuestos en ambos estados. Formar directamente en ' +
+              res.h.name + ' te cuesta ' + fmt(domCompare.total) + ' USD en ' + yrWord + ' (ahorras ' + fmt(waste) + ' USD).';
+            fixDomBtn.classList.remove('hidden');
+            fixDomBtn.textContent = 'Cambiar a LLC en ' + res.h.short + ' →';
+            fixDomBtn.setAttribute('data-target-home', hCode);
+          } else if (hCode === 'INTL') {
+            statusBadge.textContent = 'Estructura Limpia · Sin Foreign Qualification';
+            statusBadge.style.background = 'var(--jade-bg)';
+            statusBadge.style.color = 'var(--jade)';
+            statusBadge.style.borderColor = 'var(--jade-border)';
+
+            trapBanner.className = 'mc-win-box p-4 space-y-2';
+            trapTitle.style.color = 'var(--jade)';
+            trapTitle.textContent = 'Sin nexo doméstico en EE. UU. ($0 Foreign Qualification)';
+            trapBody.textContent =
+              'Al operar desde Latinoamérica, España u otro país sin oficina ni empleados W-2 en EE. UU., solo pagas tarifas estatales en ' +
+              res.f.name + ' más tu Agente Registrado ($' + raFee + '/año). Recuerda presentar el Formulario 5472 del IRS cada 15 de abril (multa de $25,000 USD si se omite).';
+            fixDomBtn.classList.add('hidden');
+          } else {
+            statusBadge.textContent = 'Óptimo · LLC Doméstica en ' + res.f.short;
+            statusBadge.style.background = 'var(--jade-bg)';
+            statusBadge.style.color = 'var(--jade)';
+            statusBadge.style.borderColor = 'var(--jade-border)';
+
+            trapBanner.className = 'mc-win-box p-4 space-y-2';
+            trapTitle.style.color = 'var(--jade)';
+            trapTitle.textContent = 'Un solo estado · Cero tarifas de Foreign Qualification';
+            trapBody.textContent =
+              'Formar directamente en ' + res.f.name + ' (tu estado de residencia) evita pagos duplicados, evita contratar doble Agente Registrado y simplifica tu calendario anual con una sola Secretaría de Estado.';
+            fixDomBtn.classList.add('hidden');
+          }
+        }
+
+        // Breakdown rows
+        if (breakdownRows) {
+          var rows = [];
+          addRow(rows, 'Registro estatal inicial (' + res.f.short + ')', fmt(res.f.filing));
+          if (res.f.pubFee > 0) addRow(rows, 'Publicación obligatoria en prensa (' + res.f.short + ')', fmt(res.f.pubFee), 'amber');
+          if (res.fAnnualTotal > 0) {
+            addRow(rows, 'Informes anuales ' + res.f.short + ' (' + res.ren + ' × ' + fmt(res.f.annual) + ')', fmt(res.fAnnualTotal));
+          } else if (years > 1) {
+            addRow(rows, 'Informes anuales ' + res.f.short, '$0', 'jade');
+          }
+          if (res.fMinTotal > 0) {
+            addRow(rows, 'Impuesto mínimo franquicia ' + res.f.short + ' (' + years + ' × ' + fmt(res.f.minTax) + ')', fmt(res.fMinTotal), 'amber');
+          }
+          if (res.fRevTotal > 0) {
+            addRow(rows, res.fRev.label + ' (' + years + ' años)', fmt(res.fRevTotal), 'amber');
+          }
+          if (res.fRA > 0) {
+            addRow(rows, 'Agente Registrado ' + res.f.short + ' (' + years + ' × $' + raFee + ')', fmt(res.fRA));
+          }
+          if (res.isTrap) {
+            addRow(rows, 'Foreign Qualification en ' + res.h.short + ' (Año 1)', fmt(res.hForeignQual), 'amber');
+            if (res.hPub > 0) addRow(rows, 'Publicación obligatoria en ' + res.h.short, fmt(res.hPub), 'amber');
+            if (res.hAnnualTotal > 0) addRow(rows, 'Informes anuales en ' + res.h.short + ' (' + res.ren + ' años)', fmt(res.hAnnualTotal), 'amber');
+            if (res.hMinTotal > 0) addRow(rows, 'Impuesto mínimo en ' + res.h.short + ' (' + years + ' años)', fmt(res.hMinTotal), 'amber');
+            if (res.hRevTotal > 0) addRow(rows, res.hRev.label + ' (' + years + ' años)', fmt(res.hRevTotal), 'amber');
+            if (res.hRA > 0) addRow(rows, '2.º Agente Registrado en ' + res.h.short + ' (' + years + ' años)', fmt(res.hRA), 'amber');
+          }
+          breakdownRows.innerHTML = rows.join('');
+        }
+
+        // Dynamic contextual CTA
+        if (primaryCta && ctaEyebrow && ctaNote) {
+          if (hCode === 'INTL' && fCode === 'DE') {
+            ctaEyebrow.textContent = 'Ruta Startups / Venture Capital';
+            ctaNote.textContent = 'Stripe Atlas ($500 único · Delaware C-Corp / LLC + EIN acelerado)';
+            primaryCta.setAttribute('href', '/api/go?p=stripe-atlas&pos=es_home');
+            primaryCta.textContent = 'Explorar Stripe Atlas →';
+          } else if (['WY', 'NM', 'DE', 'NV'].indexOf(fCode) !== -1 || hCode === 'INTL') {
+            ctaEyebrow.textContent = 'Proveedor Recomendado · Privacidad + AR';
+            ctaNote.textContent = 'Northwest Registered Agent ($39 + tarifa estatal · 1.er año de AR incluido)';
+            primaryCta.setAttribute('href', '/api/go?p=northwest&pos=es_home');
+            primaryCta.textContent = 'Registrar con Northwest →';
+          } else {
+            ctaEyebrow.textContent = 'Menor Costo Inicial · Registro Doméstico';
+            ctaNote.textContent = 'Bizee ($0 comisión + tarifa estatal · 1.er año de AR incluido)';
+            primaryCta.setAttribute('href', '/api/go?p=bizee&pos=es_home');
+            primaryCta.textContent = 'Ver plan $0 en Bizee →';
+          }
+        }
+      }
+
+      // Apply URL query parameters if present (e.g., ?f=FL&h=INTL&y=5&ra=1)
+      try {
+        var qs = new URLSearchParams(location.search);
+        var qf = (qs.get('f') || '').toUpperCase();
+        var qh = (qs.get('h') || '').toUpperCase();
+        var qy = qs.get('y');
+        var qr = qs.get('rev');
+        var qra = qs.get('ra');
+        if (qf && boot.states[qf] && qf !== 'INTL' && formSel) formSel.value = qf;
+        if (qh && boot.states[qh] && homeSel) homeSel.value = qh;
+        if (qy && yearsSel && Number(qy) >= 1 && Number(qy) <= 5) yearsSel.value = String(Number(qy));
+        if (qr && revSel) revSel.value = qr;
+        if (qra !== null && raToggle) raToggle.checked = qra === '1';
+      } catch (e) {}
+
+      pills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          var code = pill.getAttribute('data-es-pill');
+          if (code && formSel) {
+            formSel.value = code;
+            render();
+          }
+        });
+      });
+
+      presets.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          presets.forEach(function (b) { b.classList.toggle('active', b === btn); });
+          if (formSel) formSel.value = btn.getAttribute('data-preset-f') || 'WY';
+          if (homeSel) homeSel.value = btn.getAttribute('data-preset-h') || 'INTL';
+          if (raToggle) raToggle.checked = btn.getAttribute('data-preset-ra') === '1';
+          if (yearsSel) yearsSel.value = '5';
+          render();
+        });
+      });
+
+      if (fixDomBtn) {
+        fixDomBtn.addEventListener('click', function () {
+          var target = fixDomBtn.getAttribute('data-target-home');
+          if (target && formSel) {
+            formSel.value = target;
+            render();
+          }
+        });
+      }
+
+      [homeSel, formSel, yearsSel, revSel, raToggle].forEach(function (el) {
+        if (el) el.addEventListener('change', render);
+      });
+
+      render();
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,52 @@
+# LLC Fee Ledger
+
+> US 50-State LLC 5-Year True Cost & Foreign Qualification Trap Ledger (Audited 2026-Q2)
+
+LLC Fee Ledger models exact 5-year statutory LLC formation fees, annual/biennial reports, minimum franchise taxes, newspaper publication rules, commercial Registered Agent costs ($125/yr baseline), and the **Foreign Qualification Trap** across all 50 US states plus the District of Columbia.
+
+## Verified 2026-Q2 Statutory Highlights (State Statutory Fees Before RA)
+- **Delaware (DE):** $110 filing + **$400/yr flat annual tax** (raised from $300/yr by Delaware HB 400, due June 1) = **$2,110 over 5 years** ($2,735 with $125/yr RA). Foreign Qualification: $200.
+- **Wyoming (WY):** $100 filing + $60/yr annual license tax = **$340 over 5 years** ($965 with $125/yr RA). Anonymous public filings, 0% state income tax, single-member charging order protection. Foreign Qualification: $150.
+- **California (CA):** $90 setup ($70 Articles + $20 SOI) + $10/yr annualized biennial SOI ($20/2yr) + **$800/yr mandatory FTB Franchise Tax** = **$4,130 over 5 years** below $250k revenue, PLUS CA LLC Gross Receipts Fee ($900 at $250k+, $2,500 at $500k+, $6,000 at $1M+, $11,790 at $5M+). Out-of-state LLCs managed from CA still owe CA Foreign Qualification ($90) + $800/yr + Gross Receipts Fee.
+- **Nevada (NV):** $425 Year-1 setup ($75 Articles + $150 Initial List + $200 Business License) + $350/yr thereafter = **$1,825 over 5 years** before RA (over 5x Wyoming's $340). Foreign Qualification: $425.
+- **New Mexico (NM):** $50 one-time filing + $0/yr annual reports = **$50 over 5 years** before RA. Lowest-cost anonymous US LLC state. Foreign Qualification: $50.
+- **Texas (TX):** $300 domestic filing + $0/yr Public Information Report + $0 franchise tax below $2.47M revenue = **$300 over 5 years**. Punitive **$750 Foreign Qualification fee** (2.5x domestic formation).
+- **Florida (FL):** $125 filing + $138.75/yr Sunbiz Annual Report (strict $400 statutory late fee after May 1) = **$680 over 5 years**. Foreign Qualification: $125.
+- **New York (NY):** $200 filing + $4.50/yr annualized biennial ($9/2yr) + mandatory 6-week dual-newspaper publication (~$450 via Albany County RA; $1,200–$1,800 in NYC) + IT-204-LL annual fee ($25–$1,500+ tiers). Foreign Qualification: $250 + same publication mandate.
+
+## Core Pages & Directories
+- [5-Year LLC Fee Vault & Calculator](https://llcfeeledger.com/): Interactive 5-year domestic vs Foreign Qualification Trap simulator
+- [All 50 States + D.C. Statutory Ledger](https://llcfeeledger.com/states/): Sortable 51-jurisdiction 5-year fee table
+- [Anonymous LLC States (2026 Audit)](https://llcfeeledger.com/anonymous-llc-states/): High-privacy jurisdictions ranked (NM $50, WY $340, SD $350, NV $1,825, DE $2,110) with IRS/KYC limits
+- [$0 Annual Report LLC States (2026 Audit)](https://llcfeeledger.com/zero-annual-report-llc-states/): All 9 true $0 annual report & $0 min-tax states (NM, MO, MS, OH, ID, AZ, SC, MN, TX) plus fake $0 franchise tax traps
+- [Best US LLC State for Non-US Founders](https://llcfeeledger.com/non-us-founder-llc/): Non-US 5-year all-in matrix (NM $675, WY $965, DE $2,735 w/ RA), $0 Foreign Qualification rules & IRS Form 5472 $25,000 penalty
+- [Best LLC Filing Services 2026: 5-Year Renewal Cost Audit](https://llcfeeledger.com/filing-services/): 5-year service + Registered Agent renewal audit comparing DIY ($0), Bizee ($476), Northwest ($539), ZenBusiness ($796), and Stripe Atlas ($900)
+- [State Comparisons Hub](https://llcfeeledger.com/compare/): Head-to-head 5-year statutory duels
+- [Wyoming vs Delaware LLC](https://llcfeeledger.com/compare/wyoming-vs-delaware/): $340 vs $2,110 5-year statutory comparison post-HB 400
+- [California vs Wyoming LLC](https://llcfeeledger.com/compare/california-vs-wyoming/): Exposing the CA $800/yr Foreign Qualification Trap
+- [LLC Founder Handbook](https://llcfeeledger.com/handbook/): Statutory filing guides, deadlines, and compliance playbooks
+- [Embeddable Calculator Widget](https://llcfeeledger.com/embed/): Free `?embed=1` iframe widget for accountants, bloggers, and founder portals
+
+## Top Jurisdiction Ledgers
+- [Wyoming LLC Fees](https://llcfeeledger.com/state/wyoming/): $100 filing + $60/yr annual license tax
+- [Delaware LLC Fees](https://llcfeeledger.com/state/delaware/): $110 filing + $400/yr flat annual tax (HB 400)
+- [California LLC Fees](https://llcfeeledger.com/state/california/): $90 setup + $800/yr FTB tax + Gross Receipts Fee
+- [Texas LLC Fees](https://llcfeeledger.com/state/texas/): $300 filing + $0/yr PIR + $750 Foreign Qualification
+- [Florida LLC Fees](https://llcfeeledger.com/state/florida/): $125 filing + $138.75/yr Sunbiz report ($400 late fee)
+- [New York LLC Fees](https://llcfeeledger.com/state/new-york/): $200 filing + ~$450 Albany publication + IT-204-LL
+- [Nevada LLC Fees](https://llcfeeledger.com/state/nevada/): $425 Year-1 + $350/yr Annual List & Business License
+- [New Mexico LLC Fees](https://llcfeeledger.com/state/new-mexico/): $50 one-time filing + $0/yr perpetual anonymity
+
+## Policies & Disclosures
+- [About & Methodology](https://llcfeeledger.com/about/): Statutory audit methodology and editorial independence
+- [Privacy Policy](https://llcfeeledger.com/privacy/): Browser-local processing, analytics, and data rights
+- [Terms of Service](https://llcfeeledger.com/terms/): Non-legal-advice disclaimer and usage terms
+- [Affiliate Disclosure & Refund Policy](https://llcfeeledger.com/refund/): FTC partner disclosure and third-party vendor terms
+
+## Agentic & Read-Only MCP Discovery
+- [AI Catalog (ARD 1.0)](https://llcfeeledger.com/.well-known/ai-catalog.json): Machine-readable catalog of read-only MCP resources
+- [MCP Server Card](https://llcfeeledger.com/mcp/server-card): SEP-2127 tool schemas (`calculate_llc_5yr_cost`, `compare_llc_states`, `rank_cheapest_llc_states`)
+- [Read-Only MCP Endpoint](https://llcfeeledger.com/mcp): Streamable HTTP JSON-RPC 2.0 endpoint (`initialize`, `tools/list`, `tools/call`)
+
+## Contact
+- Email: desk@llcfeeledger.com

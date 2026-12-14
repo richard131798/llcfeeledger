@@ -1,0 +1,135 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+const effectiveDate = 'December 1, 2026';
+---
+<BaseLayout
+  title={`Privacy Policy | ${SITE.name}`}
+  description={`Privacy Policy for ${SITE.name}: browser-local calculator processing, retention periods, GA4 and Microsoft Clarity disclosures, affiliate cookies, and GDPR/CCPA rights.`}
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8 text-[15px] leading-relaxed" style="color:var(--ink-secondary)">
+    <header class="border-b pb-6 space-y-2" style="border-color:var(--gold-hairline)">
+      <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.18em]" style="color:var(--gold)">
+        Privacy &amp; Data Protection
+      </p>
+      <h1 class="font-serif text-4xl sm:text-5xl font-normal tracking-tight" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        Privacy Policy
+      </h1>
+      <p class="font-mono text-xs" style="color:var(--ink-muted)">
+        Effective Date: {effectiveDate} · Applies to {SITE.name} ({SITE.domain})
+      </p>
+    </header>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        1. Overview &amp; Controller Contact
+      </h2>
+      <p>
+        {SITE.name} (<strong style="color:var(--ink-primary)">{SITE.domain}</strong>) runs all 5-year US LLC fee calculations, Foreign Qualification Trap simulations, and summary exports locally inside your browser. This Privacy Policy explains what operational data we collect, how we use and retain it, which third-party analytics and partner services operate on the site, and how to exercise your privacy rights. Contact{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline underline-offset-4" style="color:var(--gold)">{SITE.email}</a> for any privacy inquiry.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        2. Scope of Data Collection &amp; Purposes of Use
+      </h2>
+      <ul class="list-disc pl-5 space-y-2.5">
+        <li>
+          <strong style="color:var(--ink-primary)">Browser-Local Calculator State (Not Uploaded):</strong> Your selected formation state, home state, revenue inputs, and projection horizon stay inside your browser and are never transmitted as personal financial profiles to remote servers.
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">Operational Telemetry &amp; Usage Analytics:</strong> We collect anonymized page views, aggregate tool interactions, outbound partner click counts (via <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">/api/go</code>), referral sources, and JavaScript error telemetry to keep the ledger accurate and reliable.
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">Correction &amp; Support Emails:</strong> Messages you send to{' '}
+          <a href={`mailto:${SITE.email}`} class="font-semibold underline underline-offset-4" style="color:var(--gold)">{SITE.email}</a> are used strictly to review statutory fee updates or respond to your inquiry.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        3. Data Storage &amp; Retention Periods
+      </h2>
+      <ul class="list-disc pl-5 space-y-2.5">
+        <li>
+          <strong style="color:var(--ink-primary)">Local Browser Storage:</strong> Retained solely on your device until you clear site data or close your session.
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">First-Party Event &amp; Error Logs:</strong> Raw operational event logs stored on Cloudflare D1 are retained for up to <strong style="color:var(--ink-primary)">180 days</strong>; non-identifying aggregate metrics may be kept longer.
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">Third-Party Analytics Retention:</strong> Google Analytics (GA4) retains event data for up to <strong style="color:var(--ink-primary)">14 months</strong>, and Microsoft Clarity retains anonymized session recordings for up to <strong style="color:var(--ink-primary)">30 days</strong> (aggregate heatmaps up to <strong style="color:var(--ink-primary)">13 months</strong>).
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">Support Correspondence:</strong> Retained for up to <strong style="color:var(--ink-primary)">24 months</strong> after resolution unless you request earlier deletion.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        4. Third-Party Services, Analytics &amp; Affiliate Partners
+      </h2>
+      <p>
+        We <strong style="color:var(--ink-primary)">never sell or rent</strong> your personal information. Minimal technical data is processed only by vetted infrastructure, analytics, email, and referral partners:
+      </p>
+      <ul class="list-disc pl-5 space-y-2.5">
+        <li>
+          <strong style="color:var(--ink-primary)">Google Analytics (GA4):</strong> Loaded via <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">googletagmanager.com</code> / <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">google-analytics.com</code> to measure aggregate traffic sources and page performance. You can opt out using browser cookie settings or the Google Analytics Opt-out Browser Add-on.
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">Microsoft Clarity:</strong> Loaded via <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">clarity.ms</code> to record anonymized UX heatmaps and masked behavioral sessions to spot broken controls or layout friction under the Microsoft Privacy Statement.
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">Affiliate &amp; Advertising Partners (FTC Disclosed):</strong> Outbound referral links routed through <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">/api/go</code> (including LLC formation services, Registered Agents, and business banking partners) and optional display advertising partners may set referral or ad-measurement cookies on their domains. You may manage personalized ad preferences at{' '}
+          <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" class="font-semibold underline underline-offset-4" style="color:var(--gold)">adssettings.google.com</a>{' '}
+          or <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer" class="font-semibold underline underline-offset-4" style="color:var(--gold)">aboutads.info</a>.
+        </li>
+        <li>
+          <strong style="color:var(--ink-primary)">Cloudflare &amp; Resend:</strong> Cloudflare provides edge delivery, TLS security, and D1 operational telemetry storage; Resend handles email transport for <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">{SITE.email}</code>.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        5. Cookies &amp; Browser Controls
+      </h2>
+      <p>
+        We use lightweight browser storage (<code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">localStorage</code> / <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">sessionStorage</code>) for anonymous session continuity and theme preferences, alongside analytics cookies from GA4 and Microsoft Clarity and referral cookies when you visit third-party partners. Blocking cookies in your browser never impairs the 5-year LLC fee calculator or state ledgers.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        6. Your Privacy Rights (GDPR, UK GDPR &amp; CCPA/CPRA)
+      </h2>
+      <p>Depending on your jurisdiction, you have the right to request:</p>
+      <ul class="list-disc pl-5 space-y-1.5">
+        <li><strong style="color:var(--ink-primary)">Access</strong> to any personal correspondence or data we hold about you;</li>
+        <li><strong style="color:var(--ink-primary)">Correction</strong> of inaccurate contact information;</li>
+        <li><strong style="color:var(--ink-primary)">Deletion</strong> of your personal data, subject to mandatory legal exceptions;</li>
+        <li><strong style="color:var(--ink-primary)">Data Portability</strong> in a structured machine-readable format;</li>
+        <li><strong style="color:var(--ink-primary)">Opt-Out / Restriction</strong> of non-essential analytics cookies; and</li>
+        <li><strong style="color:var(--ink-primary)">Non-Discrimination</strong> when exercising any privacy right.</li>
+      </ul>
+      <p>
+        To submit a privacy request, email{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline underline-offset-4" style="color:var(--gold)">{SITE.email}</a>{' '}
+        with the subject line <em style="color:var(--ink-primary)">"Privacy Data Request"</em>. We verify requester identity via email and respond within <strong style="color:var(--ink-primary)">14–30 calendar days</strong> at no cost.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        7. Children's Privacy &amp; Policy Updates
+      </h2>
+      <p>
+        {SITE.name} is designed for adult founders, business operators, and financial researchers and is not directed at children under 13 (or 16 in the EEA). Material updates to this Privacy Policy will appear on this page with an updated effective date.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

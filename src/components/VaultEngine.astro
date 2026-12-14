@@ -1,0 +1,2071 @@
+---
+import {
+  STATES,
+  ALL_US_STATES,
+  TOP_STATE_CODES,
+  RA_ANNUAL_FEE,
+  DATA_AUDIT_DATE,
+  calculateStructure,
+  fmtUsd,
+} from '../data/states';
+import { AFFILIATE_PARTNERS } from '../data/affiliates';
+
+interface Props {
+  initialFormation?: string;
+  initialHome?: string;
+  compact?: boolean;
+}
+
+const {
+  initialFormation = 'WY',
+  initialHome = 'CA',
+  compact = false,
+} = Astro.props;
+
+const safeFormation = STATES[initialFormation] && initialFormation !== 'INTL' ? initialFormation : 'WY';
+const safeHome = STATES[initialHome] ? initialHome : 'CA';
+
+const initialRev = 250000;
+const initialYears = 5;
+const initialUseRA = true;
+const ssrRes = calculateStructure(safeFormation, safeHome, initialRev, initialYears, initialUseRA);
+const ssrDom = safeHome !== 'INTL'
+  ? calculateStructure(safeHome, safeHome, initialRev, initialYears, initialUseRA)
+  : null;
+const ssrDiff = ssrDom ? ssrRes.total - ssrDom.total : 0;
+
+// Compact serialized state map so client & server math are 100% identical
+const clientStates: Record<string, {
+  code: string;
+  slug: string;
+  name: string;
+  short: string;
+  filing: number;
+  annual: number;
+  minTax: number;
+  foreignQual: number;
+  pubFee: number;
+  privacy: number;
+  protection: number;
+  vcFit: number;
+  reportCadence: string;
+  dueDate: string;
+  latePenalty: string;
+  incomeTax: string;
+  sosAgency: string;
+  note: string;
+}> = {};
+
+for (const [k, v] of Object.entries(STATES)) {
+  clientStates[k] = {
+    code: v.code,
+    slug: v.slug,
+    name: v.name,
+    short: v.short,
+    filing: v.filing,
+    annual: v.annual,
+    minTax: v.minTax,
+    foreignQual: v.foreignQual,
+    pubFee: v.pubFee,
+    privacy: v.privacy,
+    protection: v.protection,
+    vcFit: v.vcFit,
+    reportCadence: v.reportCadence,
+    dueDate: v.dueDate,
+    latePenalty: v.latePenalty,
+    incomeTax: v.incomeTax,
+    sosAgency: v.sosAgency,
+    note: v.note,
+  };
+}
+
+const payload = {
+  STATES: clientStates,
+  TOP_STATE_CODES: [...TOP_STATE_CODES],
+  RA_ANNUAL_FEE,
+  DATA_AUDIT_DATE,
+  AFFILIATE_PARTNERS,
+  initialFormation: safeFormation,
+  initialHome: safeHome,
+  compact,
+};
+
+const serializedPayload = JSON.stringify(payload).replace(/</g, '\\u003c');
+const isTopInitial = (TOP_STATE_CODES as readonly string[]).includes(safeFormation);
+
+const ssrHeroPartner = (() => {
+  const f = ssrRes.fState;
+  if (safeHome === 'INTL' && safeFormation === 'DE') {
+    return {
+      slug: 'stripe-atlas',
+      copy: 'Raising VC in Delaware? Stripe Atlas ($500 flat incl. EIN)',
+      cta: 'Explore Atlas →',
+    };
+  }
+  if (['WY', 'NM', 'DE', 'NV'].includes(safeFormation) || safeHome === 'INTL') {
+    return {
+      slug: 'northwest',
+      copy: `Recommended for ${f.code} Privacy: Northwest ($39 + $${f.filing} state · 1st yr RA free)`,
+      cta: 'Start Northwest →',
+    };
+  }
+  return {
+    slug: 'bizee',
+    copy: `Lowest Yr-1 Cash for ${f.name} Domestic: Bizee ($0 + $${f.filing} state · 1st yr RA free)`,
+    cta: 'Check Bizee →',
+  };
+})();
+---
+
+<div
+  class="vault-engine-root"
+  data-vault-root
+  data-track-sec="vault-engine"
+  data-immersive-stage="true"
+>
+  <script type="application/json" data-vault-data set:html={serializedPayload} />
+
+  <!-- Mobile Live Verdict Strip (shows live 5-yr cost above the fold on 390px viewports) -->
+  <div
+    class="md:hidden mb-3 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 mobile-verdict-bar"
+    data-el="mobileVerdictBar"
+  >
+    <div class="min-w-0">
+      <div class="font-mono text-[10px] uppercase tracking-wider truncate" style="color:var(--gold)" data-el="mobileVerdictLabel">
+        {ssrRes.isForeignTrap ? `${ssrRes.fState.code} + ${ssrRes.hState.code} TRAP` : `${ssrRes.fState.code} OPTIMAL`}
+      </div>
+      <div class="font-mono text-lg font-bold leading-tight" style="color:var(--ink-primary)" data-el="mobileVerdictTotal">
+        {fmtUsd(ssrRes.total)}
+      </div>
+    </div>
+    <a
+      href="#vault-partners"
+      class="shrink-0 font-mono text-[11px] font-semibold px-2.5 py-1.5 rounded-lg mobile-verdict-cta"
+      data-el="mobileVerdictDelta"
+    >
+      {ssrRes.isForeignTrap ? `+${fmtUsd(ssrDiff)} Trap ↓` : 'Partners ↓'}
+    </a>
+  </div>
+
+  <!-- 1-Click Founder Scenario Presets -->
+  <div class="preset-strip" data-el="presetStrip" role="group" aria-label="Founder scenario presets">
+    <span class="preset-label">Presets:</span>
+    <button
+      type="button"
+      class={`preset-pill spring-press ${safeFormation === 'WY' && safeHome === 'CA' ? 'active' : ''}`}
+      data-preset-id="ca_solo_saas"
+      data-preset-f="WY"
+      data-preset-h="CA"
+      data-preset-rev="250000"
+    >
+      CA Solo SaaS ($250k)
+    </button>
+    <button
+      type="button"
+      class={`preset-pill spring-press ${safeFormation === 'WY' && safeHome === 'INTL' ? 'active' : ''}`}
+      data-preset-id="non_us_global"
+      data-preset-f="WY"
+      data-preset-h="INTL"
+      data-preset-rev="150000"
+    >
+      Non-US Global Founder
+    </button>
+    <button
+      type="button"
+      class={`preset-pill spring-press ${safeFormation === 'TX' && safeHome === 'TX' ? 'active' : ''}`}
+      data-preset-id="tx_agency"
+      data-preset-f="TX"
+      data-preset-h="TX"
+      data-preset-rev="250000"
+    >
+      TX Bootstrapped Agency
+    </button>
+    <button
+      type="button"
+      class={`preset-pill spring-press ${safeFormation === 'NY' && safeHome === 'NY' ? 'active' : ''}`}
+      data-preset-id="ny_pub_saver"
+      data-preset-f="NY"
+      data-preset-h="NY"
+      data-preset-rev="250000"
+    >
+      NY Publication Saver
+    </button>
+  </div>
+
+  <!-- Primary Above-the-Fold Split Workspace -->
+  <div class="workspace-grid">
+    <!-- Left: Tactile Parameter Console -->
+    <aside class="vault-card control-deck" aria-label="LLC entity configuration">
+      <!-- Formation Jurisdiction -->
+      <div>
+        <div class="section-eyebrow">
+          <span class="eyebrow-label">Formation Jurisdiction</span>
+          <span class="eyebrow-hint" data-el="formationHint">
+            {ssrRes.fState.code} · Articles {fmtUsd(ssrRes.fState.filing)}
+          </span>
+        </div>
+
+        <div class="state-pills" data-el="formationPills" role="radiogroup" aria-label="Top 8 formation states">
+          {TOP_STATE_CODES.map((code) => {
+            const s = STATES[code];
+            const active = code === safeFormation;
+            return (
+              <button
+                type="button"
+                class={`state-pill ${active ? 'active' : ''}`}
+                data-code={code}
+                role="radio"
+                aria-checked={active ? 'true' : 'false'}
+              >
+                <span class="pill-top">
+                  <span class="pill-code">{code}</span>
+                  <span class="pill-fee">${s.filing}</span>
+                </span>
+                <span class="pill-name">{s.short}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          class="all-states-toggle"
+          data-el="allStatesToggle"
+          aria-expanded={!isTopInitial ? 'true' : 'false'}
+        >
+          <span data-el="allStatesToggleText">
+            {!isTopInitial ? `Custom: ${ssrRes.fState.name} (${ssrRes.fState.code})` : 'Or pick from all 51 US states'}
+          </span>
+          <span data-el="allStatesArrow" aria-hidden="true">{!isTopInitial ? '▴' : '▾'}</span>
+        </button>
+
+        <div class={`all-states-panel ${isTopInitial ? 'hidden' : ''}`} data-el="allStatesPanel">
+          <div class="select-wrap">
+            <select
+              name="formation_state"
+              data-el="formationSelect"
+              class="vault-select"
+              aria-label="All 51 US formation states"
+            >
+              {ALL_US_STATES.map((s) => (
+                <option value={s.code} selected={s.code === safeFormation}>
+                  {s.name} ({s.code}) · ${s.filing} filing · {s.annual > 0 || s.minTax > 0 ? `$${s.annual + s.minTax}/yr` : '$0/yr'}
+                </option>
+              ))}
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Operating Home State (Physical Nexus) -->
+      <div>
+        <div class="section-eyebrow">
+          <span class="eyebrow-label">Operating Home State</span>
+          <span class="eyebrow-hint">Where You Live &amp; Work</span>
+        </div>
+        <div class="select-wrap">
+          <select
+            name="home_state"
+            data-el="homeStateSelect"
+            class="vault-select"
+            aria-label="Operating home state"
+          >
+            <option value="INTL" selected={safeHome === 'INTL'}>Non-US Founder (No US Physical Nexus)</option>
+            {ALL_US_STATES.map((s) => (
+              <option value={s.code} selected={s.code === safeHome}>
+                {s.name} ({s.code})
+              </option>
+            ))}
+          </select>
+          <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
+        <div class="quick-home-row" data-el="quickHomeChips">
+          {[
+            { code: 'CA', label: 'California' },
+            { code: 'NY', label: 'New York' },
+            { code: 'TX', label: 'Texas' },
+            { code: 'FL', label: 'Florida' },
+            { code: 'INTL', label: 'Non-US' },
+          ].map((q) => (
+            <button
+              type="button"
+              class={`micro-chip ${q.code === safeHome ? 'active' : ''}`}
+              data-home={q.code}
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- Annual Revenue Slider -->
+      <div>
+        <div class="slider-header">
+          <span class="eyebrow-label">Projected Annual Revenue</span>
+          <span class="revenue-readout" data-el="revenueReadout">{fmtUsd(initialRev)} / yr</span>
+        </div>
+        <div class="slider-track-box">
+          <input
+            type="range"
+            name="annual_revenue"
+            data-el="revenueSlider"
+            class="champagne-slider"
+            min="0"
+            max="9"
+            step="1"
+            value="4"
+            aria-label="Projected annual revenue"
+          />
+          <div class="slider-scale">
+            <span>$0</span>
+            <span>$150k</span>
+            <span>$500k</span>
+            <span>$1M</span>
+            <span>$2.5M</span>
+            <span>$5M</span>
+          </div>
+        </div>
+        <div class="tier-note" data-el="revenueTierNote">
+          {safeHome === 'CA'
+            ? 'Triggers +$900/yr · CA Gross Receipts Fee ($250k–$499k tier)'
+            : 'Calculates CA Gross Receipts & NY IT-204-LL revenue tiers automatically.'}
+        </div>
+      </div>
+
+      <!-- Horizon & Registered Agent -->
+      <div class="control-row-split">
+        <div>
+          <div class="section-eyebrow">
+            <span class="eyebrow-label">Entity Horizon</span>
+            <span class="eyebrow-hint" data-el="horizonHint">5-Year Total Outlay</span>
+          </div>
+          <div class="segmented-control" data-el="horizonControl" role="radiogroup" aria-label="Entity horizon">
+            <div class="seg-indicator" data-el="horizonIndicator" style="transform:translateX(200%)" aria-hidden="true"></div>
+            <button type="button" class="seg-btn" data-years="1" role="radio" aria-checked="false">1 Yr</button>
+            <button type="button" class="seg-btn" data-years="3" role="radio" aria-checked="false">3 Yrs</button>
+            <button type="button" class="seg-btn active" data-years="5" role="radio" aria-checked="true">5 Yrs</button>
+          </div>
+        </div>
+
+        <label class="switch-card" data-el="raSwitch" role="switch" tabindex="0" aria-checked="true">
+          <input
+            type="checkbox"
+            name="use_registered_agent"
+            data-el="raCheckbox"
+            checked
+            class="sr-only"
+          />
+          <div class="switch-meta">
+            <span class="switch-title">Commercial Registered Agent (${RA_ANNUAL_FEE}/yr)</span>
+            <span class="switch-desc" data-el="raSwitchDesc">
+              Commercial RA ($125/yr per state) shields home address from public registries.
+            </span>
+          </div>
+          <div class="toggle-track" aria-hidden="true"></div>
+        </label>
+      </div>
+    </aside>
+
+    <!-- Right: Private-Bank Valuation Stage & Live Comparison -->
+    <section class="vault-card vault-card--hero vault-stage" aria-live="polite">
+      <div>
+        <!-- Top Status Pill + 1-Click Domestic Fix -->
+        <div class="stage-status-bar">
+          <div
+            class={`status-pill ${ssrRes.isForeignTrap ? 'status-pill--trap' : 'status-pill--optimal'}`}
+            data-el="nexusStatusPill"
+          >
+            <span class="status-pill-dot" aria-hidden="true"></span>
+            <span data-el="nexusStatusText">
+              {ssrRes.isForeignTrap
+                ? `FOREIGN QUALIFICATION TRAP · ${ssrRes.fState.code} + ${ssrRes.hState.code}`
+                : safeHome === 'INTL'
+                  ? 'GLOBAL FOUNDER OPTIMAL · ZERO HOME NEXUS'
+                  : 'SINGLE-STATE OPTIMAL · ZERO FOREIGN TRAP'}
+            </span>
+          </div>
+          <button
+            type="button"
+            class={`quick-fix-btn ${ssrRes.isForeignTrap ? '' : 'hidden'}`}
+            data-el="quickFixBtn"
+          >
+            <span data-el="quickFixLabel">Switch to {ssrRes.hState.short} Domestic</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <!-- Monumental Hero Figure + 3 Institutional KPIs -->
+        <div class="valuation-hero" style="margin-top: 14px;">
+          <div class="valuation-primary">
+            <span class="valuation-kicker" data-el="heroKicker">5-Year Total Compliance Cost</span>
+            <div class="valuation-number-row">
+              <div class="valuation-figure" data-el="heroTotalCost">{fmtUsd(ssrRes.total)}</div>
+              <span class="valuation-structure-tag" data-el="heroStructureTag">
+                {ssrRes.isForeignTrap
+                  ? `${ssrRes.fState.code} LLC + ${ssrRes.hState.code} Foreign Qual`
+                  : `${ssrRes.fState.code} Domestic LLC`}
+              </span>
+            </div>
+          </div>
+          <div class="valuation-kpi-strip">
+            <div class="kpi-cell">
+              <span class="kpi-label">Year-1 Cash</span>
+              <span class="kpi-val" data-el="kpiYear1">{fmtUsd(ssrRes.year1Cash)}</span>
+              <span class="kpi-sub">Filing + Yr 1</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Annual Burn</span>
+              <span class="kpi-val" data-el="kpiAnnual">{fmtUsd(ssrRes.annualBurn)}</span>
+              <span class="kpi-sub">Steady state / yr</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label" data-el="kpiDeltaLabel">
+                {ssrRes.isForeignTrap ? `vs. ${ssrRes.hState.code} Home` : 'Trap Avoided'}
+              </span>
+              <span
+                class={`kpi-val ${ssrRes.isForeignTrap && ssrDiff > 0 ? 'kpi-val--warn' : 'kpi-val--good'}`}
+                data-el="kpiDelta"
+              >
+                {ssrRes.isForeignTrap ? `+${fmtUsd(ssrDiff)}` : '$0'}
+              </span>
+              <span class="kpi-sub" data-el="kpiDeltaSub">
+                {ssrRes.isForeignTrap ? 'Duplicate compliance' : '5-yr variance'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Foreign Qualification / Optimal Banner -->
+        <div
+          class={`trap-alert-box ${ssrRes.isForeignTrap ? '' : 'is-optimal'}`}
+          data-el="trapAlertBox"
+          style="margin-top: 14px;"
+        >
+          <svg
+            class="trap-icon"
+            data-el="trapIcon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <div data-el="trapAlertText">
+            {ssrRes.isForeignTrap ? (
+              <span>
+                <strong>Double-State Nexus Detected:</strong> Operating from <strong>{ssrRes.hState.name}</strong> while incorporating in <strong>{ssrRes.fState.name}</strong> forces you to pay both states. Forming directly in {ssrRes.hState.name} saves <strong>{fmtUsd(Math.max(0, ssrDiff))}</strong> over 5 years.
+              </span>
+            ) : (
+              <span>
+                <strong>Optimal Alignment:</strong> Single-state compliance avoids duplicate annual reports and foreign qualification fees.
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-Bar Brushed Champagne Gold Benchmark Comparison -->
+      <div class="comparison-block">
+        <div class="comparison-head">
+          <span class="comparison-title" data-el="comparisonTitle">Live 5-Year Jurisdiction Comparison</span>
+          <span class="comparison-subtitle">Click any bar to model</span>
+        </div>
+        <div class="bar-list" data-el="comparisonBars"></div>
+      </div>
+
+      {!compact && (
+        <!-- Dynamic 1-Line Best-Fit Partner Strip -->
+        <div class="hero-partner-strip" data-el="heroPartnerStrip">
+          <div class="hero-partner-meta">
+            <span class="hero-partner-tag">Sponsored</span>
+            <span class="hero-partner-copy" data-el="heroPartnerCopy">
+              {ssrHeroPartner.copy}
+            </span>
+          </div>
+          <a
+            href={`/api/go?p=${ssrHeroPartner.slug}&pos=vault_hero`}
+            data-el="heroPartnerLink"
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="champagne-cta champagne-cta--primary shrink-0"
+          >
+            {ssrHeroPartner.cta}
+          </a>
+        </div>
+      )}
+
+      <!-- Action Toolbar: Copy Memo · Share Link · Export 1200x630 PNG Card -->
+      <div class="vault-toolbar">
+        <span class="font-mono text-[10.5px]" style="color:var(--ink-dim)">
+          Audited {DATA_AUDIT_DATE} · DE HB 400 ($400/yr) Included
+        </span>
+        <div class="vault-toolbar-actions">
+          <button type="button" class="ghost-btn spring-press" data-el="copyMemoBtn">
+            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy Memo</span>
+          </button>
+          <button type="button" class="ghost-btn spring-press" data-el="shareLinkBtn">
+            <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span>Share Scenario</span>
+          </button>
+          <button type="button" class="ghost-btn ghost-btn--gold spring-press" data-el="exportPngBtn">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export PNG Card</span>
+          </button>
+          {!compact && (
+            <a href="#vault-partners" class="ghost-btn" style="text-decoration:none">
+              <span>Filing Partners ↓</span>
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Lower Institutional Ledger + Counsel & Filing Partner Rail -->
+  <div class={compact ? '' : 'lower-grid'}>
+    <!-- Itemized Statutory Ledger & 5-Year Cashflow Profile -->
+    <div class="vault-card ledger-card">
+      <div class="card-header">
+        <h2 class="card-title">Itemized Statutory Ledger</h2>
+        <span class="card-title-tag" data-el="ledgerHorizonBadge">5-Year Schedule</span>
+      </div>
+
+      <div data-el="ledgerContainer"></div>
+
+      <div class="ledger-total-row">
+        <span class="ledger-total-label" data-el="ledgerTotalLabel">Total 5-Year Compliance Outlay</span>
+        <span class="ledger-total-val" data-el="ledgerTotalVal">{fmtUsd(ssrRes.total)}</span>
+      </div>
+
+      <div class="cashflow-strip">
+        <div class="section-eyebrow" style="margin-bottom: 0;">
+          <span class="eyebrow-label">Year-by-Year Cashflow Profile</span>
+          <span class="eyebrow-hint">Year 1 Setup vs. Recurring Burn</span>
+        </div>
+        <div class="cashflow-bars" data-el="cashflowBars"></div>
+      </div>
+
+      {compact && (
+        <div class="mt-4 pt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]" style="border-top:1px solid var(--gold-hairline-subtle);color:var(--ink-muted)">
+          <span>Live 2026 50-State Statutory Schedule (including DE HB 400 $400/yr)</span>
+          <a
+            href="https://llcfeeledger.com/"
+            target="_blank"
+            rel="noopener"
+            class="font-mono font-semibold hover:underline"
+            style="color:var(--gold-bright)"
+          >
+            Powered by LLC Fee Ledger →
+          </a>
+        </div>
+      )}
+    </div>
+
+    {!compact && (
+      <div class="counsel-stack">
+        <!-- Jurisdiction Scorecard -->
+        <div class="vault-card counsel-card">
+          <div class="card-header">
+            <h2 class="card-title">Jurisdiction Scorecard</h2>
+            <span class="card-title-tag" data-el="counselStateTag">
+              {ssrRes.fState.name} ({ssrRes.fState.code})
+            </span>
+          </div>
+
+          <div class="rating-grid" data-el="ratingGrid"></div>
+          <div class="counsel-notes" data-el="counselNotes"></div>
+
+          <div class="mt-4 pt-3 flex items-center justify-between gap-2 text-xs" style="border-top:1px solid var(--gold-hairline-subtle)">
+            <span class="font-mono text-[10.5px]" style="color:var(--ink-dim)" data-el="counselDueDate">
+              Due: {ssrRes.fState.dueDate}
+            </span>
+            <a
+              href={`/state/${ssrRes.fState.slug}/`}
+              data-el="stateProfileLink"
+              class="font-semibold hover:underline whitespace-nowrap"
+              style="color:var(--gold-bright)"
+            >
+              Full {ssrRes.fState.short} Dossier →
+            </a>
+          </div>
+        </div>
+
+        <!-- Filing Partner Rail -->
+        <div id="vault-partners" class="vault-card counsel-card" data-track-sec="vault-partners">
+          <div class="card-header">
+            <h2 class="card-title">Filing Partner Rail</h2>
+            <span class="card-title-tag">Best-Fit Ranked · Yr-1 Est.</span>
+          </div>
+          <div class="partner-list" data-el="partnerList">
+            {AFFILIATE_PARTNERS.map((p, idx) => (
+              <div class={`partner-row ${idx === 0 ? 'partner-row--top' : ''}`}>
+                <div class="partner-info">
+                  <div class="partner-name-line">
+                    <span class="partner-name">{p.name}</span>
+                    {idx === 0 && <span class="partner-fit partner-fit--best">Best Fit</span>}
+                    <span class="partner-fit">{p.badge}</span>
+                  </div>
+                  <span class="partner-meta">{p.priceHint}</span>
+                  <span class="partner-meta" style="color:var(--ink-dim)">{p.bestFor}</span>
+                </div>
+                <div class="partner-cta-col">
+                  <span class="partner-est">{p.slug === 'mercury' ? '$0/mo' : `${fmtUsd(ssrRes.year1Cash + p.serviceFee)} Yr-1`}</span>
+                  <a
+                    href={`/api/go?p=${p.slug}&pos=vault`}
+                    target="_blank"
+                    rel="sponsored nofollow noopener"
+                    class={`champagne-cta ${idx === 0 ? 'champagne-cta--primary' : ''}`}
+                  >
+                    {p.ctaLabel}
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p class="ftc-micro">
+            <strong>FTC Disclosure:</strong> Partner buttons above are affiliate links (<code style="color:var(--ink-muted)">/api/go</code>) that may earn LLC Fee Ledger a commission at zero extra cost to you. You can always file directly on your state's Secretary of State portal for statutory fees only.
+          </p>
+        </div>
+      </div>
+    )}
+  </div>
+
+  <div class="toast" data-el="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script is:inline>
+  (function () {
+    'use strict';
+
+    var roots = document.querySelectorAll('[data-vault-root]');
+    if (!roots.length) return;
+
+    function initVault(root) {
+      if (root.__vaultMounted) return;
+      root.__vaultMounted = true;
+
+      var dataScript = root.querySelector('[data-vault-data]');
+      if (!dataScript) return;
+      var BOOT;
+      try {
+        BOOT = JSON.parse(dataScript.textContent || '{}');
+      } catch (e) {
+        return;
+      }
+
+      var STATES = BOOT.STATES || {};
+      var TOP_STATES = BOOT.TOP_STATE_CODES || ['DE', 'WY', 'TX', 'FL', 'CA', 'NY', 'NV', 'NM'];
+      var RA_ANNUAL_FEE = Number(BOOT.RA_ANNUAL_FEE || 125);
+      var PARTNERS = BOOT.AFFILIATE_PARTNERS || [];
+      var COMPACT = Boolean(BOOT.compact);
+
+      function q(name) {
+        return root.querySelector('[data-el="' + name + '"]');
+      }
+
+      var els = {
+        presetStrip: q('presetStrip'),
+        formationPills: q('formationPills'),
+        formationHint: q('formationHint'),
+        mobileVerdictLabel: q('mobileVerdictLabel'),
+        mobileVerdictTotal: q('mobileVerdictTotal'),
+        mobileVerdictDelta: q('mobileVerdictDelta'),
+        allStatesToggle: q('allStatesToggle'),
+        allStatesToggleText: q('allStatesToggleText'),
+        allStatesArrow: q('allStatesArrow'),
+        allStatesPanel: q('allStatesPanel'),
+        formationSelect: q('formationSelect'),
+        homeStateSelect: q('homeStateSelect'),
+        quickHomeChips: q('quickHomeChips'),
+        revenueSlider: q('revenueSlider'),
+        revenueReadout: q('revenueReadout'),
+        revenueTierNote: q('revenueTierNote'),
+        horizonControl: q('horizonControl'),
+        horizonIndicator: q('horizonIndicator'),
+        horizonHint: q('horizonHint'),
+        raSwitch: q('raSwitch'),
+        raCheckbox: q('raCheckbox'),
+        raSwitchDesc: q('raSwitchDesc'),
+        nexusStatusPill: q('nexusStatusPill'),
+        nexusStatusText: q('nexusStatusText'),
+        quickFixBtn: q('quickFixBtn'),
+        quickFixLabel: q('quickFixLabel'),
+        heroKicker: q('heroKicker'),
+        heroTotalCost: q('heroTotalCost'),
+        heroStructureTag: q('heroStructureTag'),
+        kpiYear1: q('kpiYear1'),
+        kpiAnnual: q('kpiAnnual'),
+        kpiDeltaLabel: q('kpiDeltaLabel'),
+        kpiDelta: q('kpiDelta'),
+        kpiDeltaSub: q('kpiDeltaSub'),
+        trapAlertBox: q('trapAlertBox'),
+        trapIcon: q('trapIcon'),
+        trapAlertText: q('trapAlertText'),
+        comparisonTitle: q('comparisonTitle'),
+        comparisonBars: q('comparisonBars'),
+        heroPartnerStrip: q('heroPartnerStrip'),
+        heroPartnerCopy: q('heroPartnerCopy'),
+        heroPartnerLink: q('heroPartnerLink'),
+        ledgerHorizonBadge: q('ledgerHorizonBadge'),
+        ledgerContainer: q('ledgerContainer'),
+        ledgerTotalLabel: q('ledgerTotalLabel'),
+        ledgerTotalVal: q('ledgerTotalVal'),
+        cashflowBars: q('cashflowBars'),
+        counselStateTag: q('counselStateTag'),
+        ratingGrid: q('ratingGrid'),
+        counselNotes: q('counselNotes'),
+        counselDueDate: q('counselDueDate'),
+        stateProfileLink: q('stateProfileLink'),
+        partnerList: q('partnerList'),
+        copyMemoBtn: q('copyMemoBtn'),
+        shareLinkBtn: q('shareLinkBtn'),
+        exportPngBtn: q('exportPngBtn'),
+        toast: q('toast'),
+      };
+
+      // Identical math to src/data/states.ts
+      function getRevenueSurcharge(code, revenue) {
+        if (code === 'CA') {
+          if (revenue >= 5000000) return { fee: 11790, label: 'CA Gross Receipts Fee ($5M+ tier)' };
+          if (revenue >= 1000000) return { fee: 6000, label: 'CA Gross Receipts Fee ($1M–$4.99M tier)' };
+          if (revenue >= 500000) return { fee: 2500, label: 'CA Gross Receipts Fee ($500k–$999k tier)' };
+          if (revenue >= 250000) return { fee: 900, label: 'CA Gross Receipts Fee ($250k–$499k tier)' };
+          return { fee: 0, label: 'CA Gross Receipts Fee ($0 below $250k)' };
+        }
+        if (code === 'NY') {
+          if (revenue >= 1000000) return { fee: 1500, label: 'NY IT-204-LL Filing Fee ($1M+ tier)' };
+          if (revenue >= 500000) return { fee: 500, label: 'NY IT-204-LL Filing Fee ($500k–$999k tier)' };
+          if (revenue >= 250000) return { fee: 175, label: 'NY IT-204-LL Filing Fee ($250k–$499k tier)' };
+          if (revenue >= 100000) return { fee: 50, label: 'NY IT-204-LL Filing Fee ($100k–$249k tier)' };
+          return { fee: 25, label: 'NY IT-204-LL Filing Fee (<$100k tier)' };
+        }
+        return { fee: 0, label: '' };
+      }
+
+      function calculateStructure(formationCode, homeCode, revenue, years, useRA) {
+        var fState = STATES[formationCode] || STATES.WY;
+        var hState = STATES[homeCode] || STATES.INTL;
+        var isForeignTrap = homeCode !== 'INTL' && formationCode !== homeCode;
+        var renewalYears = Math.max(0, years - 1);
+
+        var fFiling = fState.filing;
+        var fPub = fState.pubFee || 0;
+        var fAnnualReports = fState.annual * renewalYears;
+        var fMinTax = fState.minTax * years;
+        var fRevObj = getRevenueSurcharge(formationCode, revenue);
+        var fRevTax = !isForeignTrap && homeCode !== 'INTL' ? fRevObj.fee * years : 0;
+        var fRequiresRA = useRA || isForeignTrap || homeCode === 'INTL';
+        var fRA = fRequiresRA ? RA_ANNUAL_FEE * years : 0;
+        var formationTotal = fFiling + fPub + fAnnualReports + fMinTax + fRevTax + fRA;
+
+        var hForeignQual = 0;
+        var hPub = 0;
+        var hAnnualReports = 0;
+        var hMinTax = 0;
+        var hRevTax = 0;
+        var hRevLabel = '';
+        var hRA = 0;
+
+        if (isForeignTrap) {
+          hForeignQual = hState.foreignQual;
+          hPub = hState.pubFee || 0;
+          hAnnualReports = hState.annual * renewalYears;
+          hMinTax = hState.minTax * years;
+          var hRevObj = getRevenueSurcharge(homeCode, revenue);
+          hRevTax = hRevObj.fee * years;
+          hRevLabel = hRevObj.label;
+          hRA = useRA ? RA_ANNUAL_FEE * years : 0;
+        }
+
+        var homeForeignTotal = hForeignQual + hPub + hAnnualReports + hMinTax + hRevTax + hRA;
+        var total = Math.round(formationTotal + homeForeignTotal);
+
+        var yearly = [];
+        for (var y = 1; y <= 5; y++) {
+          var amt = 0;
+          if (y === 1) amt += fFiling + fPub;
+          else amt += fState.annual;
+          amt += fState.minTax;
+          if (!isForeignTrap && homeCode !== 'INTL') amt += fRevObj.fee;
+          if (fRequiresRA) amt += RA_ANNUAL_FEE;
+
+          if (isForeignTrap) {
+            if (y === 1) amt += hForeignQual + hPub;
+            else amt += hState.annual;
+            amt += hState.minTax;
+            amt += getRevenueSurcharge(homeCode, revenue).fee;
+            if (useRA) amt += RA_ANNUAL_FEE;
+          }
+          yearly.push(Math.round(amt));
+        }
+
+        return {
+          formationCode: fState.code,
+          homeCode: hState.code,
+          fState: fState,
+          hState: hState,
+          isForeignTrap: isForeignTrap,
+          years: years,
+          renewalYears: renewalYears,
+          fRequiresRA: fRequiresRA,
+          fFiling: fFiling,
+          fPub: fPub,
+          fAnnualReports: fAnnualReports,
+          fMinTax: fMinTax,
+          fRevTax: fRevTax,
+          fRevLabel: fRevObj.label,
+          fRA: fRA,
+          formationTotal: Math.round(formationTotal),
+          hForeignQual: hForeignQual,
+          hPub: hPub,
+          hAnnualReports: hAnnualReports,
+          hMinTax: hMinTax,
+          hRevTax: hRevTax,
+          hRevLabel: hRevLabel,
+          hRA: hRA,
+          homeForeignTotal: Math.round(homeForeignTotal),
+          total: total,
+          year1Cash: yearly[0],
+          annualBurn: yearly[1],
+          yearly: yearly,
+        };
+      }
+
+      var REV_TIERS = [0, 50000, 100000, 150000, 250000, 500000, 750000, 1000000, 2500000, 5000000];
+
+      function nearestTierIndex(rev) {
+        var bestIdx = 4;
+        var bestDist = Infinity;
+        for (var i = 0; i < REV_TIERS.length; i++) {
+          var d = Math.abs(REV_TIERS[i] - rev);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      }
+
+      // Hydrate initial state from URL params (?f=&h=&rev=&y=&ra=) if present
+      var params = new URLSearchParams(location.search);
+      var urlF = (params.get('f') || '').toUpperCase().trim();
+      var urlH = (params.get('h') || '').toUpperCase().trim();
+      var urlRev = params.get('rev');
+      var urlY = Number(params.get('y'));
+      var urlRa = params.get('ra');
+
+      var initialRevIdx = urlRev !== null && !isNaN(Number(urlRev))
+        ? nearestTierIndex(Math.max(0, Math.min(5000000, Number(urlRev))))
+        : 4;
+
+      var state = {
+        formation: STATES[urlF] && urlF !== 'INTL' ? urlF : (BOOT.initialFormation || 'WY'),
+        home: STATES[urlH] ? urlH : (BOOT.initialHome || 'CA'),
+        revenue: REV_TIERS[initialRevIdx],
+        years: urlY === 1 || urlY === 3 || urlY === 5 ? urlY : 5,
+        useRA: urlRa === '0' ? false : true,
+      };
+
+      var allStatesOpen = TOP_STATES.indexOf(state.formation) === -1;
+      var displayedTotal = 0;
+      var animFrameId = null;
+      var toastTimer = null;
+
+      function fmtMoney(n) {
+        var rounded = Math.round(n);
+        return (rounded < 0 ? '-$' : '$') + Math.abs(rounded).toLocaleString('en-US');
+      }
+
+      function fmtSignedMoney(n) {
+        var rounded = Math.round(n);
+        if (rounded === 0) return '$0';
+        return (rounded > 0 ? '+$' : '-$') + Math.abs(rounded).toLocaleString('en-US');
+      }
+
+      function showToast(msg) {
+        if (!els.toast) return;
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          els.toast.classList.remove('show');
+        }, 2500);
+      }
+
+      function trackToolUse(meta) {
+        try {
+          if (sessionStorage.getItem('_ev_vault_use')) return;
+          sessionStorage.setItem('_ev_vault_use', '1');
+          fetch('/api/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              type: 'tool_use',
+              path: location.pathname,
+              meta: String(meta || 'vault_interact').slice(0, 80),
+            }),
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function getShareUrl() {
+        var u = new URL(location.origin + location.pathname);
+        u.searchParams.set('f', state.formation);
+        u.searchParams.set('h', state.home);
+        u.searchParams.set('rev', String(state.revenue));
+        u.searchParams.set('y', String(state.years));
+        u.searchParams.set('ra', state.useRA ? '1' : '0');
+        return u.toString();
+      }
+
+      function syncUrlSilently() {
+        try {
+          var u = new URL(location.href);
+          u.searchParams.set('f', state.formation);
+          u.searchParams.set('h', state.home);
+          u.searchParams.set('rev', String(state.revenue));
+          u.searchParams.set('y', String(state.years));
+          u.searchParams.set('ra', state.useRA ? '1' : '0');
+          history.replaceState(null, '', u.pathname + u.search + (u.hash || ''));
+        } catch (e) {}
+      }
+
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast(successMsg);
+          }).catch(function () {
+            fallbackCopy(text, successMsg);
+          });
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(successMsg);
+        } catch (e) {
+          showToast('Ready to copy');
+        }
+      }
+
+      function animateTotal(target) {
+        if (!els.heroTotalCost) return;
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        var start = displayedTotal || target;
+        var delta = target - start;
+        if (Math.abs(delta) < 1) {
+          displayedTotal = target;
+          els.heroTotalCost.textContent = fmtMoney(target);
+          return;
+        }
+        var duration = 340;
+        var startTime = performance.now();
+
+        function step(now) {
+          var t = Math.min(1, (now - startTime) / duration);
+          var eased = 1 - Math.pow(1 - t, 3);
+          var current = start + delta * eased;
+          displayedTotal = current;
+          els.heroTotalCost.textContent = fmtMoney(current);
+          if (t < 1) {
+            animFrameId = requestAnimationFrame(step);
+          } else {
+            displayedTotal = target;
+            els.heroTotalCost.textContent = fmtMoney(target);
+          }
+        }
+        animFrameId = requestAnimationFrame(step);
+      }
+
+      function renderPips(count) {
+        var html = '';
+        for (var i = 1; i <= 5; i++) {
+          html += '<span class="pip ' + (i <= count ? 'on' : '') + '"></span>';
+        }
+        return html;
+      }
+
+      function buildComparisonList() {
+        var candidates = [];
+        function addCand(formationCode, tagHint) {
+          if (!STATES[formationCode] || formationCode === 'INTL') return;
+          for (var i = 0; i < candidates.length; i++) {
+            if (candidates[i].formationCode === formationCode) return;
+          }
+          var calc = calculateStructure(formationCode, state.home, state.revenue, state.years, state.useRA);
+          calc.tagHint = tagHint;
+          candidates.push(calc);
+        }
+
+        addCand(state.formation, 'selected');
+        if (state.home !== 'INTL') addCand(state.home, 'domestic');
+        addCand('WY', 'benchmark');
+        addCand('DE', 'benchmark');
+        addCand('NM', 'lowest-us');
+        if (candidates.length < 5) addCand('TX', 'benchmark');
+        if (candidates.length < 5) addCand('FL', 'benchmark');
+
+        var trimmed = candidates.slice(0, 5);
+        trimmed.sort(function (a, b) {
+          return a.total - b.total;
+        });
+        return trimmed;
+      }
+
+      function sortPartners(formationCode, homeCode) {
+        var list = PARTNERS.filter(function (p) { return p.enabled !== false; }).slice();
+        var priorityOrder;
+        if (homeCode === 'INTL' && formationCode === 'DE') {
+          priorityOrder = ['stripe-atlas', 'northwest', 'bizee', 'mercury', 'zenbusiness'];
+        } else if (['WY', 'NM', 'DE', 'NV'].indexOf(formationCode) !== -1 || homeCode === 'INTL') {
+          priorityOrder = ['northwest', 'bizee', 'zenbusiness', 'mercury', 'stripe-atlas'];
+        } else {
+          priorityOrder = ['bizee', 'zenbusiness', 'northwest', 'mercury', 'stripe-atlas'];
+        }
+        list.sort(function (a, b) {
+          var ia = priorityOrder.indexOf(a.slug);
+          var ib = priorityOrder.indexOf(b.slug);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+        return list.slice(0, 4);
+      }
+
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function exportPngLedgerCard() {
+        var res = calculateStructure(state.formation, state.home, state.revenue, state.years, state.useRA);
+        var compTarget = state.home !== 'INTL'
+          ? calculateStructure(state.home, state.home, state.revenue, state.years, state.useRA)
+          : calculateStructure(state.formation === 'DE' ? 'WY' : 'DE', 'INTL', state.revenue, state.years, state.useRA);
+        var isTrap = res.isForeignTrap;
+        var savings = isTrap
+          ? Math.max(0, res.total - compTarget.total)
+          : Math.max(0, compTarget.total - res.total);
+        var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+        var P = isLight
+          ? {
+              bgTop: '#F7F4EC',
+              bgMid: '#F3EFE4',
+              bgBot: '#EFECE3',
+              glowGold: 'rgba(154, 116, 44, 0.16)',
+              glowEmerald: 'rgba(17, 122, 84, 0.09)',
+              frame: 'rgba(154, 116, 44, 0.42)',
+              divider: 'rgba(154, 116, 44, 0.22)',
+              crestBg: '#EFE6D1',
+              crestBorder: 'rgba(154, 116, 44, 0.55)',
+              gold: '#9A742C',
+              goldBright: '#7A5818',
+              ink: '#0F2429',
+              inkSec: '#374D53',
+              inkMuted: '#566C72',
+              cardBg: '#FFFFFF',
+              cardBorder: 'rgba(154, 116, 44, 0.28)',
+              cardOptBg: '#F4FBF7',
+              cardOptBorder: 'rgba(17, 122, 84, 0.44)',
+              cardTrapBg: '#FDF6F2',
+              cardTrapBorder: 'rgba(184, 75, 29, 0.42)',
+              jade: '#117A54',
+              jadeBg: 'rgba(17, 122, 84, 0.12)',
+              jadeBorder: 'rgba(17, 122, 84, 0.42)',
+              amber: '#B84B1D',
+              amberBg: 'rgba(184, 75, 29, 0.11)',
+              amberBorder: 'rgba(184, 75, 29, 0.42)',
+            }
+          : {
+              bgTop: '#071318',
+              bgMid: '#051015',
+              bgBot: '#040C10',
+              glowGold: 'rgba(216, 180, 106, 0.2)',
+              glowEmerald: 'rgba(18, 74, 82, 0.42)',
+              frame: 'rgba(216, 180, 106, 0.34)',
+              divider: 'rgba(216, 180, 106, 0.16)',
+              crestBg: 'rgba(216, 180, 106, 0.16)',
+              crestBorder: 'rgba(216, 180, 106, 0.55)',
+              gold: '#D8B46A',
+              goldBright: '#F0D69A',
+              ink: '#F5F2EB',
+              inkSec: '#B7C4C7',
+              inkMuted: '#8FA3A8',
+              cardBg: 'rgba(11, 29, 36, 0.82)',
+              cardBorder: 'rgba(216, 180, 106, 0.28)',
+              cardOptBg: 'rgba(14, 48, 44, 0.62)',
+              cardOptBorder: 'rgba(108, 196, 161, 0.48)',
+              cardTrapBg: 'rgba(54, 28, 22, 0.56)',
+              cardTrapBorder: 'rgba(229, 140, 90, 0.45)',
+              jade: '#6CC4A1',
+              jadeBg: 'rgba(108, 196, 161, 0.16)',
+              jadeBorder: 'rgba(108, 196, 161, 0.5)',
+              amber: '#E58C5A',
+              amberBg: 'rgba(229, 140, 90, 0.16)',
+              amberBorder: 'rgba(229, 140, 90, 0.52)',
+            };
+
+        var W = 1200;
+        var H = 630;
+        var canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        var ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Background + ambient radial lights
+        var bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, P.bgTop);
+        bgGrad.addColorStop(0.6, P.bgMid);
+        bgGrad.addColorStop(1, P.bgBot);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        var goldGlow = ctx.createRadialGradient(W * 0.86, 0, 10, W * 0.86, 0, 560);
+        goldGlow.addColorStop(0, P.glowGold);
+        goldGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = goldGlow;
+        ctx.fillRect(0, 0, W, H);
+
+        var emeraldGlow = ctx.createRadialGradient(80, H, 10, 80, H, 520);
+        emeraldGlow.addColorStop(0, P.glowEmerald);
+        emeraldGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = emeraldGlow;
+        ctx.fillRect(0, 0, W, H);
+
+        // Outer museum frame border
+        drawRoundedRect(ctx, 26, 26, W - 52, H - 52, 20);
+        ctx.strokeStyle = P.frame;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Top crest & masthead
+        drawRoundedRect(ctx, 58, 54, 42, 42, 9);
+        ctx.fillStyle = P.crestBg;
+        ctx.fill();
+        ctx.strokeStyle = P.crestBorder;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = P.goldBright;
+        ctx.font = '400 20px "Instrument Serif", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('LF', 79, 82);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = P.ink;
+        ctx.font = '700 14px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.fillText('LLC FEE LEDGER', 114, 73);
+        ctx.fillStyle = P.inkMuted;
+        ctx.font = '500 12px "JetBrains Mono", monospace';
+        ctx.fillText('2026 Q2 STATUTORY AUDIT  ·  50 STATES + DC', 114, 92);
+
+        // Emerald Savings Badge (top right)
+        var yrText = state.years === 1 ? '1-YR' : state.years + '-YR';
+        var badgeText = isTrap && savings > 0
+          ? 'SAVE ' + fmtMoney(savings) + ' / ' + yrText + ' WITH DOMESTIC'
+          : (savings > 0
+            ? 'SAVES ' + fmtMoney(savings) + ' / ' + yrText + ' VS. ' + compTarget.fState.code
+            : 'SINGLE-STATE OPTIMAL · $0 TRAP');
+        ctx.font = '600 12px "JetBrains Mono", monospace';
+        var pillW = ctx.measureText(badgeText).width + 38;
+        drawRoundedRect(ctx, W - 58 - pillW, 58, pillW, 34, 17);
+        ctx.fillStyle = P.jadeBg;
+        ctx.fill();
+        ctx.strokeStyle = P.jadeBorder;
+        ctx.stroke();
+        ctx.fillStyle = P.jade;
+        ctx.fillText(badgeText, W - 58 - pillW + 19, 79);
+
+        // Hairline divider
+        ctx.strokeStyle = P.divider;
+        ctx.beginPath();
+        ctx.moveTo(58, 114);
+        ctx.lineTo(W - 58, 114);
+        ctx.stroke();
+
+        // Card Header Title
+        ctx.fillStyle = P.gold;
+        ctx.font = '600 12px "JetBrains Mono", monospace';
+        ctx.fillText(yrText + ' SIDE-BY-SIDE LLC COMPLIANCE COMPARISON', 58, 148);
+
+        ctx.fillStyle = P.ink;
+        ctx.font = '400 32px "Instrument Serif", Georgia, serif';
+        var headerSummary = state.home === 'INTL'
+          ? 'Non-US Global Founder · ' + fmtMoney(state.revenue) + '/yr Revenue'
+          : 'Operating in ' + res.hState.name + ' (' + res.hState.code + ') · ' + fmtMoney(state.revenue) + '/yr Revenue';
+        ctx.fillText(headerSummary, 58, 186);
+
+        // Two Side-by-Side Comparison Panels
+        var cardY = 212;
+        var cardH = 314;
+        var gap = 24;
+        var cardW = (W - 116 - gap) / 2;
+        var leftX = 58;
+        var rightX = leftX + cardW + gap;
+
+        function drawComparisonPanel(x, kicker, title, calcObj, accentColor, bgColor, borderColor, badgeStr, badgeBg, badgeColor) {
+          drawRoundedRect(ctx, x, cardY, cardW, cardH, 16);
+          ctx.fillStyle = bgColor;
+          ctx.fill();
+          ctx.strokeStyle = borderColor;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          ctx.fillStyle = accentColor;
+          ctx.font = '600 11px "JetBrains Mono", monospace';
+          ctx.fillText(kicker, x + 24, cardY + 34);
+
+          if (badgeStr) {
+            ctx.font = '600 10.5px "JetBrains Mono", monospace';
+            var bw = ctx.measureText(badgeStr).width + 20;
+            drawRoundedRect(ctx, x + cardW - 24 - bw, cardY + 18, bw, 24, 12);
+            ctx.fillStyle = badgeBg;
+            ctx.fill();
+            ctx.fillStyle = badgeColor;
+            ctx.fillText(badgeStr, x + cardW - 24 - bw + 10, cardY + 34);
+          }
+
+          ctx.fillStyle = P.ink;
+          ctx.font = '400 26px "Instrument Serif", Georgia, serif';
+          ctx.fillText(title, x + 24, cardY + 72);
+
+          ctx.fillStyle = accentColor;
+          ctx.font = '400 68px "Instrument Serif", Georgia, serif';
+          ctx.fillText(fmtMoney(calcObj.total), x + 22, cardY + 144);
+
+          ctx.fillStyle = P.inkMuted;
+          ctx.font = '500 12px "JetBrains Mono", monospace';
+          ctx.fillText('Year-1 Cash: ' + fmtMoney(calcObj.year1Cash) + '   ·   Burn: ' + fmtMoney(calcObj.annualBurn) + '/yr', x + 24, cardY + 178);
+
+          // Inner divider
+          ctx.strokeStyle = P.divider;
+          ctx.beginPath();
+          ctx.moveTo(x + 24, cardY + 196);
+          ctx.lineTo(x + cardW - 24, cardY + 196);
+          ctx.stroke();
+
+          // 3 Compact Line Items
+          var rows = [
+            ['Formation + Publication', fmtMoney(calcObj.fFiling + calcObj.fPub)],
+            ['Reports + Min / Rev Tax', fmtMoney(calcObj.fAnnualReports + calcObj.fMinTax + calcObj.fRevTax)],
+            [calcObj.isForeignTrap ? calcObj.hState.code + ' Foreign Qual + Home Tax' : 'Registered Agent (' + state.years + ' yrs)', fmtMoney(calcObj.isForeignTrap ? calcObj.homeForeignTotal : calcObj.fRA)],
+          ];
+          for (var r = 0; r < rows.length; r++) {
+            var ry = cardY + 226 + r * 30;
+            ctx.textAlign = 'left';
+            ctx.fillStyle = P.inkSec;
+            ctx.font = '500 13.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+            ctx.fillText(rows[r][0], x + 24, ry);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = P.ink;
+            ctx.font = '600 13.5px "JetBrains Mono", monospace';
+            ctx.fillText(rows[r][1], x + cardW - 24, ry);
+          }
+          ctx.textAlign = 'left';
+        }
+
+        // Left Panel: Current Selection
+        var leftTitle = isTrap
+          ? res.fState.short + ' LLC + ' + res.hState.code + ' Foreign'
+          : (state.home === 'INTL' ? res.fState.short + ' LLC (Global)' : res.fState.short + ' Domestic LLC');
+        drawComparisonPanel(
+          leftX,
+          'CURRENT SELECTION',
+          leftTitle,
+          res,
+          isTrap ? P.amber : P.goldBright,
+          isTrap ? P.cardTrapBg : P.cardBg,
+          isTrap ? P.cardTrapBorder : P.cardBorder,
+          isTrap ? '2-STATE TRAP' : 'SELECTED',
+          isTrap ? P.amberBg : P.jadeBg,
+          isTrap ? P.amber : P.jade
+        );
+
+        // Right Panel: Domestic Optimal (or DE/WY Benchmark for INTL or already-domestic)
+        var rightKicker = state.home !== 'INTL'
+          ? (isTrap ? 'DOMESTIC OPTIMAL' : 'OUT-OF-STATE BENCHMARK')
+          : (compTarget.fState.code === 'DE' ? 'DELAWARE HB 400 BENCHMARK' : 'WYOMING BENCHMARK');
+        var rightCalc = (state.home !== 'INTL' && !isTrap)
+          ? calculateStructure(state.home === 'DE' ? 'WY' : 'DE', state.home, state.revenue, state.years, state.useRA)
+          : compTarget;
+        var rightTitle = rightCalc.isForeignTrap
+          ? rightCalc.fState.short + ' LLC + ' + rightCalc.hState.code + ' Foreign'
+          : (state.home === 'INTL' ? rightCalc.fState.short + ' LLC (Global)' : rightCalc.fState.short + ' Domestic LLC');
+        var rightIsOptimal = rightCalc.total <= res.total;
+        var rightDelta = rightCalc.total - res.total;
+        var rightBadge = rightDelta < 0
+          ? 'SAVES ' + fmtMoney(Math.abs(rightDelta))
+          : (rightDelta > 0 ? '+' + fmtMoney(rightDelta) + ' EXTRA' : 'EQUAL');
+
+        drawComparisonPanel(
+          rightX,
+          rightKicker,
+          rightTitle,
+          rightCalc,
+          rightIsOptimal ? P.jade : P.amber,
+          rightIsOptimal ? P.cardOptBg : P.cardBg,
+          rightIsOptimal ? P.cardOptBorder : P.cardBorder,
+          rightBadge,
+          rightIsOptimal ? P.jadeBg : P.amberBg,
+          rightIsOptimal ? P.jade : P.amber
+        );
+
+        // Bottom watermark strip
+        ctx.fillStyle = P.inkMuted;
+        ctx.font = '500 13px "JetBrains Mono", monospace';
+        ctx.fillText('llcfeeledger.com  ·  RA: ' + (state.useRA ? '$125/yr commercial' : 'Self where allowed') + '  ·  DE HB 400 ($400/yr) included', 58, 574);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = P.goldBright;
+        ctx.font = '600 13px "JetBrains Mono", monospace';
+        ctx.fillText('llcfeeledger.com', W - 58, 574);
+
+        try {
+          var dataUrl = canvas.toDataURL('image/png');
+          var link = document.createElement('a');
+          link.download = 'llcfeeledger-' + state.formation.toLowerCase() + '-' + state.home.toLowerCase() + '-' + state.years + 'yr.png';
+          link.href = dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('1200×630 PNG Ledger Card downloaded');
+        } catch (e) {
+          showToast('PNG export failed in this browser');
+        }
+
+        // Fire preview_download analytics event
+        try {
+          fetch('/api/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              type: 'preview_download',
+              path: location.pathname,
+              meta: state.formation + '_' + state.home + '_' + state.years + 'yr_png',
+            }),
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function render() {
+        var res = calculateStructure(state.formation, state.home, state.revenue, state.years, state.useRA);
+        var domesticRes = state.home !== 'INTL'
+          ? calculateStructure(state.home, state.home, state.revenue, state.years, state.useRA)
+          : null;
+
+        // 0. Sync Scenario Preset Pills
+        if (els.presetStrip) {
+          els.presetStrip.querySelectorAll('.preset-pill').forEach(function (btn) {
+            var pf = btn.getAttribute('data-preset-f');
+            var ph = btn.getAttribute('data-preset-h');
+            var pr = Number(btn.getAttribute('data-preset-rev'));
+            var match = pf === state.formation && ph === state.home && pr === state.revenue;
+            btn.classList.toggle('active', match);
+          });
+        }
+
+        // 1. Sync Formation Pills & 51-State Select
+        if (els.formationHint) {
+          els.formationHint.textContent = res.fState.code + ' · Articles ' + fmtMoney(res.fState.filing);
+        }
+        if (els.formationPills) {
+          els.formationPills.querySelectorAll('.state-pill').forEach(function (btn) {
+            var active = btn.getAttribute('data-code') === state.formation;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-checked', String(active));
+          });
+        }
+        var isTop = TOP_STATES.indexOf(state.formation) !== -1;
+        if (!isTop) allStatesOpen = true;
+        if (els.formationSelect) els.formationSelect.value = state.formation;
+        if (els.allStatesPanel) els.allStatesPanel.classList.toggle('hidden', !allStatesOpen);
+        if (els.allStatesToggle) els.allStatesToggle.setAttribute('aria-expanded', String(allStatesOpen));
+        if (els.allStatesArrow) els.allStatesArrow.textContent = allStatesOpen ? '▴' : '▾';
+        if (els.allStatesToggleText) {
+          els.allStatesToggleText.textContent = !isTop
+            ? 'Selected: ' + res.fState.name + ' (' + res.fState.code + ')'
+            : (allStatesOpen ? 'Hide all 51 states selector' : 'Or pick from all 51 US states');
+        }
+
+        // 2. Sync Home State & Quick Chips
+        if (els.homeStateSelect) els.homeStateSelect.value = state.home;
+        if (els.quickHomeChips) {
+          els.quickHomeChips.querySelectorAll('.micro-chip').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-home') === state.home);
+          });
+        }
+
+        // 3. Sync Revenue Slider (10 stepped tiers: $0 to $5M)
+        var tierIdx = nearestTierIndex(state.revenue);
+        if (els.revenueSlider) {
+          els.revenueSlider.value = String(tierIdx);
+          var pct = (tierIdx / (REV_TIERS.length - 1)) * 100;
+          els.revenueSlider.style.setProperty('--pct', pct + '%');
+        }
+        if (els.revenueReadout) {
+          els.revenueReadout.textContent = fmtMoney(state.revenue) + ' / yr';
+        }
+        if (els.revenueTierNote) {
+          var relevantTaxCode = state.home !== 'INTL' ? state.home : state.formation;
+          var surcharge = getRevenueSurcharge(relevantTaxCode, state.revenue);
+          if (surcharge.fee > 0) {
+            els.revenueTierNote.innerHTML = 'Triggers <strong>+' + fmtMoney(surcharge.fee) + '/yr</strong> · ' + surcharge.label;
+          } else if (relevantTaxCode === 'TX' || state.formation === 'TX') {
+            if (state.revenue >= 2470000) {
+              els.revenueTierNote.innerHTML = 'Exceeds <strong>$2.47M</strong> TX No-Tax-Due threshold · TX Franchise Tax applies above $2.47M';
+            } else {
+              els.revenueTierNote.innerHTML = 'Under <strong>$2.47M</strong> TX Franchise Tax No-Tax-Due threshold ($0/yr)';
+            }
+          } else if (relevantTaxCode === 'CA') {
+            els.revenueTierNote.innerHTML = 'Below $250k CA Gross Receipts threshold (still owes <strong>$800/yr</strong> FTB floor)';
+          } else {
+            els.revenueTierNote.innerHTML = 'No revenue-based LLC gross receipts surcharge in <strong>' + STATES[relevantTaxCode].name + '</strong>';
+          }
+        }
+
+        // 4. Sync Horizon Toggle
+        var idxMap = { 1: 0, 3: 1, 5: 2 };
+        if (els.horizonIndicator) {
+          els.horizonIndicator.style.transform = 'translateX(' + ((idxMap[state.years] || 2) * 100) + '%)';
+        }
+        if (els.horizonHint) {
+          els.horizonHint.textContent = state.years + '-Year Total Outlay';
+        }
+        if (els.horizonControl) {
+          els.horizonControl.querySelectorAll('.seg-btn').forEach(function (btn) {
+            var active = Number(btn.getAttribute('data-years')) === state.years;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-checked', String(active));
+          });
+        }
+
+        // 5. Sync RA Switch
+        if (els.raSwitch) els.raSwitch.setAttribute('aria-checked', String(state.useRA));
+        if (els.raCheckbox) els.raCheckbox.checked = state.useRA;
+        if (els.raSwitchDesc) {
+          if (res.isForeignTrap && !state.useRA) {
+            els.raSwitchDesc.textContent = 'Out-of-state ' + res.fState.code + ' legally requires commercial RA ($125/yr); self-appointed in ' + res.hState.code + '.';
+          } else if (state.home === 'INTL' && !state.useRA) {
+            els.raSwitchDesc.textContent = 'Non-US founders legally require a US Registered Agent in ' + res.fState.code + ' ($125/yr included).';
+          } else if (state.useRA) {
+            els.raSwitchDesc.textContent = res.isForeignTrap
+              ? 'Commercial RA ($125/yr × 2 states) shields home address in both ' + res.fState.code + ' & ' + res.hState.code + '.'
+              : 'Commercial RA ($125/yr) keeps your residential address off public state registries.';
+          } else {
+            els.raSwitchDesc.textContent = 'Self-appointed Registered Agent ($0/yr): your home street address becomes public record.';
+          }
+        }
+
+        // 6. Hero Valuation & Status Pill
+        var yrLabel = state.years === 1 ? '1-Year' : state.years + '-Year';
+        if (els.heroKicker) els.heroKicker.textContent = yrLabel + ' Total Compliance Cost';
+        animateTotal(res.total);
+        if (els.mobileVerdictTotal) els.mobileVerdictTotal.textContent = fmtMoney(res.total);
+        if (els.mobileVerdictLabel) {
+          els.mobileVerdictLabel.textContent = res.isForeignTrap
+            ? (res.fState.code + ' + ' + res.hState.code + ' TRAP · ' + yrLabel.toUpperCase())
+            : (res.fState.code + ' OPTIMAL · ' + yrLabel.toUpperCase());
+        }
+        if (els.mobileVerdictDelta) {
+          els.mobileVerdictDelta.textContent = res.isForeignTrap && domesticRes
+            ? ('+' + fmtMoney(Math.max(0, res.total - domesticRes.total)) + ' Trap ↓')
+            : 'Partners ↓';
+        }
+
+        if (els.heroStructureTag) {
+          els.heroStructureTag.textContent = res.isForeignTrap
+            ? res.fState.code + ' LLC + ' + res.hState.code + ' Foreign Qual'
+            : (state.home === 'INTL' ? res.fState.code + ' US LLC · Non-US Founder' : res.fState.code + ' Domestic LLC');
+        }
+        if (els.kpiYear1) els.kpiYear1.textContent = fmtMoney(res.year1Cash);
+        if (els.kpiAnnual) els.kpiAnnual.textContent = fmtMoney(res.annualBurn);
+
+        if (res.isForeignTrap && domesticRes) {
+          var diff = res.total - domesticRes.total;
+          if (els.nexusStatusPill) els.nexusStatusPill.className = 'status-pill status-pill--trap';
+          if (els.nexusStatusText) els.nexusStatusText.textContent = 'FOREIGN QUALIFICATION TRAP · ' + res.fState.code + ' + ' + res.hState.code;
+          if (els.quickFixBtn) els.quickFixBtn.classList.remove('hidden');
+          if (els.quickFixLabel) els.quickFixLabel.textContent = 'Switch to ' + res.hState.short + ' Domestic';
+
+          if (els.kpiDeltaLabel) els.kpiDeltaLabel.textContent = 'vs. ' + res.hState.code + ' Home';
+          if (els.kpiDelta) {
+            els.kpiDelta.textContent = fmtSignedMoney(diff);
+            els.kpiDelta.className = 'kpi-val ' + (diff > 0 ? 'kpi-val--warn' : 'kpi-val--good');
+          }
+          if (els.kpiDeltaSub) els.kpiDeltaSub.textContent = diff > 0 ? 'Duplicate compliance' : 'Net savings';
+
+          if (els.trapAlertBox) els.trapAlertBox.classList.remove('is-optimal');
+          if (els.trapIcon) {
+            els.trapIcon.innerHTML = '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>';
+          }
+          if (els.trapAlertText) {
+            els.trapAlertText.innerHTML =
+              '<strong>Double-State Nexus Detected:</strong> Operating from <strong>' + res.hState.name +
+              '</strong> while incorporating in <strong>' + res.fState.name +
+              '</strong> requires paying <strong>both states\'</strong> filings, annual reports' +
+              (res.hState.minTax ? ', plus ' + res.hState.code + '\'s $' + res.hState.minTax + '/yr minimum franchise tax' : '') +
+              '. Forming directly in ' + res.hState.name + ' saves <strong>' + fmtMoney(Math.max(0, diff)) +
+              '</strong> over ' + state.years + ' ' + (state.years === 1 ? 'year' : 'years') + '.';
+          }
+        } else {
+          var wyBench = calculateStructure('WY', state.home, state.revenue, state.years, state.useRA);
+          var diffVsWy = state.home !== 'INTL' ? (wyBench.total - res.total) : 0;
+
+          if (els.nexusStatusPill) els.nexusStatusPill.className = 'status-pill status-pill--optimal';
+          if (els.nexusStatusText) {
+            els.nexusStatusText.textContent = state.home === 'INTL'
+              ? 'GLOBAL FOUNDER OPTIMAL · ZERO HOME NEXUS'
+              : 'SINGLE-STATE OPTIMAL · ZERO FOREIGN TRAP';
+          }
+          if (els.quickFixBtn) els.quickFixBtn.classList.add('hidden');
+
+          if (els.kpiDeltaLabel) els.kpiDeltaLabel.textContent = state.home === 'INTL' ? 'vs. Delaware' : 'Trap Avoided';
+          if (state.home === 'INTL') {
+            var deBench = calculateStructure('DE', 'INTL', state.revenue, state.years, state.useRA);
+            var vsDe = res.total - deBench.total;
+            if (els.kpiDelta) {
+              els.kpiDelta.textContent = vsDe === 0 ? 'Baseline' : fmtSignedMoney(vsDe);
+              els.kpiDelta.className = 'kpi-val ' + (vsDe <= 0 ? 'kpi-val--good' : 'kpi-val--warn');
+            }
+            if (els.kpiDeltaSub) els.kpiDeltaSub.textContent = yrLabel + ' vs. DE';
+          } else {
+            if (els.kpiDelta) {
+              els.kpiDelta.textContent = diffVsWy > 0 ? '-' + fmtMoney(diffVsWy) : '$0';
+              els.kpiDelta.className = 'kpi-val kpi-val--good';
+            }
+            if (els.kpiDeltaSub) els.kpiDeltaSub.textContent = 'Saved vs. WY foreign';
+          }
+
+          if (els.trapAlertBox) els.trapAlertBox.classList.add('is-optimal');
+          if (els.trapIcon) {
+            els.trapIcon.innerHTML = '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>';
+          }
+          if (els.trapAlertText) {
+            els.trapAlertText.innerHTML = state.home === 'INTL'
+              ? '<strong>Clean Single-Jurisdiction Structure:</strong> As a Non-US founder without physical US office nexus, your <strong>' + res.fState.name + ' LLC</strong> pays only ' + res.fState.name + ' statutory fees and avoids duplicate foreign qualifications.'
+              : '<strong>Optimal Domestic Alignment:</strong> Incorporating directly in your operating state (<strong>' + res.fState.name + '</strong>) eliminates out-of-state filings, second-state registered agents, and dual compliance calendars.';
+          }
+        }
+
+        // 7. 5-Bar Champagne Comparison Chart
+        var compList = buildComparisonList();
+        var maxCost = Math.max.apply(null, compList.map(function (c) { return c.total; }).concat([100]));
+        var minCost = Math.min.apply(null, compList.map(function (c) { return c.total; }));
+        if (els.comparisonTitle) els.comparisonTitle.textContent = 'Live ' + yrLabel + ' Jurisdiction Comparison';
+
+        if (els.comparisonBars) {
+          els.comparisonBars.innerHTML = compList.map(function (item) {
+            var isSelected = item.formationCode === state.formation;
+            var isLowest = item.total === minCost;
+            var widthPct = Math.max(6, Math.round((item.total / maxCost) * 100));
+            var diffFromMin = item.total - minCost;
+
+            var badgeHtml = '';
+            if (isSelected) badgeHtml += '<span class="bar-badge bar-badge--selected">Active</span>';
+            if (isLowest) badgeHtml += '<span class="bar-badge bar-badge--lowest">Lowest</span>';
+            else if (item.isForeignTrap) badgeHtml += '<span class="bar-badge bar-badge--trap">2-State</span>';
+
+            var labelTitle = item.isForeignTrap
+              ? item.fState.short + ' + ' + item.hState.code
+              : (state.home === 'INTL' ? item.fState.short + ' LLC' : item.fState.short + ' Domestic');
+
+            var subDesc = item.isForeignTrap
+              ? 'Pays ' + item.fState.code + ' (' + fmtMoney(item.formationTotal) + ') + ' + item.hState.code + ' (' + fmtMoney(item.homeForeignTotal) + ')'
+              : 'Filing ' + fmtMoney(item.fFiling) + ' · Burn ' + fmtMoney(item.annualBurn) + '/yr';
+
+            return (
+              '<button type="button" class="bar-item ' +
+              (isSelected ? 'is-selected ' : '') +
+              (item.isForeignTrap ? 'is-trap ' : '') +
+              (isLowest ? 'is-lowest' : '') +
+              '" data-pick="' + item.formationCode + '">' +
+                '<div class="bar-label-col">' +
+                  '<div class="bar-name-line"><span class="bar-name">' + labelTitle + '</span>' + badgeHtml + '</div>' +
+                  '<span class="bar-sub">' + subDesc + '</span>' +
+                '</div>' +
+                '<div class="bar-track"><div class="bar-fill" style="width:' + widthPct + '%"></div></div>' +
+                '<div class="bar-amount-col">' +
+                  '<span class="bar-amount">' + fmtMoney(item.total) + '</span>' +
+                  '<span class="bar-delta ' + (diffFromMin === 0 ? 'bar-delta--best' : 'bar-delta--extra') + '">' +
+                    (diffFromMin === 0 ? 'Optimal' : '+' + fmtMoney(diffFromMin)) +
+                  '</span>' +
+                '</div>' +
+              '</button>'
+            );
+          }).join('');
+
+          els.comparisonBars.querySelectorAll('.bar-item').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var code = btn.getAttribute('data-pick');
+              if (code && STATES[code]) {
+                state.formation = code;
+                trackToolUse('bar_pick:' + code);
+                syncUrlSilently();
+                render();
+              }
+            });
+          });
+        }
+
+        // 8. Itemized Statutory Ledger
+        if (els.ledgerHorizonBadge) els.ledgerHorizonBadge.textContent = yrLabel + ' Schedule';
+        if (els.ledgerTotalLabel) els.ledgerTotalLabel.textContent = 'Total ' + yrLabel + ' Compliance Outlay';
+        if (els.ledgerTotalVal) els.ledgerTotalVal.textContent = fmtMoney(res.total);
+
+        function buildRows(rows) {
+          return rows.map(function (r) {
+            return (
+              '<tr>' +
+                '<td><span class="ledger-item-name">' + r.name + '</span>' +
+                (r.note ? '<span class="ledger-item-note">' + r.note + '</span>' : '') +
+                '</td>' +
+                '<td class="ledger-cadence">' + r.cadence + '</td>' +
+                '<td class="ledger-amount ' + (r.amount === 0 ? 'ledger-amount--zero' : '') + '">' + fmtMoney(r.amount) + '</td>' +
+              '</tr>'
+            );
+          }).join('');
+        }
+
+        var fRows = [
+          {
+            name: res.fState.name + ' Articles of Organization',
+            note: res.fState.sosAgency + ' initial filing',
+            cadence: 'Year 1',
+            amount: res.fFiling,
+          },
+        ];
+        if (res.fPub > 0) {
+          fRows.push({
+            name: res.fState.name + ' Statutory Publication',
+            note: 'Mandatory newspaper publication compliance (Albany-county estimate for NY)',
+            cadence: 'Year 1',
+            amount: res.fPub,
+          });
+        }
+        fRows.push({
+          name: res.fState.name + ' Annual / Periodic Reports',
+          note: res.fState.annual === 0 ? 'No annual report filing fee required' : '$' + res.fState.annual + '/yr statutory renewal',
+          cadence: res.renewalYears + ' renewal' + (res.renewalYears === 1 ? '' : 's'),
+          amount: res.fAnnualReports,
+        });
+        if (res.fState.minTax > 0) {
+          fRows.push({
+            name: res.fState.name + ' Franchise / Minimum Tax',
+            note: res.fState.code === 'DE'
+              ? '$400/yr mandatory LLC tax (updated under Delaware HB 400)'
+              : '$' + res.fState.minTax + '/yr mandatory statutory LLC tax',
+            cadence: state.years + ' × $' + res.fState.minTax,
+            amount: res.fMinTax,
+          });
+        }
+        if (res.fRevTax > 0) {
+          fRows.push({
+            name: res.fRevLabel,
+            note: 'Revenue-indexed statutory fee at ' + fmtMoney(state.revenue) + '/yr',
+            cadence: state.years + ' yrs',
+            amount: res.fRevTax,
+          });
+        }
+        fRows.push({
+          name: res.fState.name + ' Registered Agent',
+          note: res.fRequiresRA
+            ? (res.isForeignTrap || state.home === 'INTL' ? 'Legally required in non-resident formation state' : 'Commercial privacy shield & service of process')
+            : 'Self-appointed at home address',
+          cadence: res.fRequiresRA ? state.years + ' × $' + RA_ANNUAL_FEE : 'Self',
+          amount: res.fRA,
+        });
+
+        var ledgerHtml =
+          '<div class="ledger-group">' +
+            '<div class="ledger-group-head">' +
+              '<span class="ledger-group-title">Formation State · ' + res.fState.name + ' (' + res.fState.code + ')</span>' +
+              '<span class="ledger-group-sub">' + fmtMoney(res.formationTotal) + '</span>' +
+            '</div>' +
+            '<table class="ledger-table"><tbody>' + buildRows(fRows) + '</tbody></table>' +
+          '</div>';
+
+        if (res.isForeignTrap) {
+          var hRows = [
+            {
+              name: res.hState.name + ' Foreign LLC Qualification',
+              note: 'Certificate of Authority required to operate from ' + res.hState.name,
+              cadence: 'Year 1',
+              amount: res.hForeignQual,
+            },
+          ];
+          if (res.hPub > 0) {
+            hRows.push({
+              name: res.hState.name + ' Foreign Publication Fee',
+              note: 'Mandatory within 120 days of foreign registration',
+              cadence: 'Year 1',
+              amount: res.hPub,
+            });
+          }
+          hRows.push({
+            name: res.hState.name + ' Annual / Periodic Reports',
+            note: res.hState.annual === 0 ? '$0 domestic/foreign annual fee' : '$' + res.hState.annual + '/yr foreign renewal',
+            cadence: res.renewalYears + ' renewal' + (res.renewalYears === 1 ? '' : 's'),
+            amount: res.hAnnualReports,
+          });
+          if (res.hState.minTax > 0) {
+            hRows.push({
+              name: res.hState.name + ' Minimum Franchise Tax',
+              note: 'Still owed in full despite forming in ' + res.fState.name,
+              cadence: state.years + ' × $' + res.hState.minTax,
+              amount: res.hMinTax,
+            });
+          }
+          if (res.hRevTax > 0) {
+            hRows.push({
+              name: res.hRevLabel,
+              note: 'Triggered by ' + fmtMoney(state.revenue) + '/yr operating revenue',
+              cadence: state.years + ' yrs',
+              amount: res.hRevTax,
+            });
+          }
+          if (res.hRA > 0) {
+            hRows.push({
+              name: res.hState.name + ' Registered Agent',
+              note: 'Commercial privacy shield in operating state',
+              cadence: state.years + ' × $' + RA_ANNUAL_FEE,
+              amount: res.hRA,
+            });
+          }
+
+          ledgerHtml +=
+            '<div class="ledger-group ledger-group--foreign">' +
+              '<div class="ledger-group-head">' +
+                '<span class="ledger-group-title">Home Nexus · ' + res.hState.name + ' Foreign Compliance</span>' +
+                '<span class="ledger-group-sub">' + fmtMoney(res.homeForeignTotal) + '</span>' +
+              '</div>' +
+              '<table class="ledger-table"><tbody>' + buildRows(hRows) + '</tbody></table>' +
+            '</div>';
+        }
+
+        if (els.ledgerContainer) els.ledgerContainer.innerHTML = ledgerHtml;
+
+        // 9. Year-by-Year Cashflow Mini-Chart (Years 1-5)
+        if (els.cashflowBars) {
+          var maxYr = Math.max.apply(null, res.yearly.concat([100]));
+          els.cashflowBars.innerHTML = res.yearly.map(function (amt, idx) {
+            var yr = idx + 1;
+            var hPct = Math.max(10, Math.round((amt / maxYr) * 100));
+            var dimmed = yr > state.years ? 'is-dimmed' : '';
+            return (
+              '<div class="cf-col ' + dimmed + '">' +
+                '<span class="cf-val">' + fmtMoney(amt) + '</span>' +
+                '<div class="cf-bar-wrap"><div class="cf-bar" style="height:' + hPct + '%"></div></div>' +
+                '<span class="cf-yr">Yr ' + yr + '</span>' +
+              '</div>'
+            );
+          }).join('');
+        }
+
+        // 10. Jurisdiction Scorecard & Dynamic Counsel Notes
+        if (!COMPACT) {
+          if (els.counselStateTag) els.counselStateTag.textContent = res.fState.name + ' (' + res.fState.code + ')';
+          if (els.counselDueDate) els.counselDueDate.textContent = 'Due: ' + res.fState.dueDate;
+          if (els.stateProfileLink) {
+            els.stateProfileLink.setAttribute('href', '/state/' + res.fState.slug + '/');
+            els.stateProfileLink.textContent = 'Full ' + res.fState.short + ' Dossier →';
+          }
+
+          var privacyLabels = ['', 'Public', 'Standard', 'Moderate', 'High', 'Anonymous'];
+          var protLabels = ['', 'Basic', 'Standard', 'Solid', 'Strong', 'Charging-Order'];
+          var vcLabels = ['', 'Local', 'Bootstrapped', 'Flexible', 'Growth', 'VC Standard'];
+
+          if (els.ratingGrid) {
+            els.ratingGrid.innerHTML =
+              '<div class="rating-tile">' +
+                '<span class="rating-label">Privacy</span>' +
+                '<span class="rating-val">' + (privacyLabels[res.fState.privacy] || 'Standard') + '</span>' +
+                '<div class="pips">' + renderPips(res.fState.privacy) + '</div>' +
+              '</div>' +
+              '<div class="rating-tile">' +
+                '<span class="rating-label">Charging Order</span>' +
+                '<span class="rating-val">' + (protLabels[res.fState.protection] || 'Standard') + '</span>' +
+                '<div class="pips">' + renderPips(res.fState.protection) + '</div>' +
+              '</div>' +
+              '<div class="rating-tile">' +
+                '<span class="rating-label">VC Fit</span>' +
+                '<span class="rating-val">' + (vcLabels[res.fState.vcFit] || 'Flexible') + '</span>' +
+                '<div class="pips">' + renderPips(res.fState.vcFit) + '</div>' +
+              '</div>';
+          }
+
+          var counselItems = [
+            res.fState.note,
+            'Late penalty exposure: ' + res.fState.latePenalty + ' (' + res.fState.reportCadence + ').',
+            res.isForeignTrap
+              ? 'Physical nexus rule: Managing operations or signing client contracts from ' + res.hState.name + ' triggers ' + res.hState.code + ' Foreign Qualification regardless of forming in ' + res.fState.name + '.'
+              : (state.home === 'INTL'
+                ? 'Non-US single-member LLCs without US offices must file IRS Form 5472 + pro-forma Form 1120 by April 15 ($25,000 non-filing penalty).'
+                : 'Single-state alignment limits your state compliance calendar to ' + res.fState.name + ' filings and federal pass-through returns.'),
+            state.revenue >= 100000
+              ? 'At ' + fmtMoney(state.revenue) + '/yr revenue, evaluate an S-Corp election (Form 2553) with your CPA once net profit clears ~$80k to curb self-employment tax.'
+              : 'At ' + fmtMoney(state.revenue) + '/yr revenue, default disregarded/partnership LLC taxation keeps payroll filings at $0 while shielding personal assets.',
+          ];
+
+          if (els.counselNotes) {
+            els.counselNotes.innerHTML = counselItems.map(function (txt) {
+              return '<div class="counsel-point"><span class="counsel-bullet" aria-hidden="true"></span><span>' + txt + '</span></div>';
+            }).join('');
+          }
+
+          // 11. Filing Partner Rail (Dynamically sorted best-fit first, all links via /api/go?p=<slug>&pos=vault)
+          if (els.partnerList) {
+            var rankedPartners = sortPartners(state.formation, state.home);
+            els.partnerList.innerHTML = rankedPartners.map(function (p, idx) {
+              var isBanking = p.slug === 'mercury';
+              var includesFirstYrRA = p.slug === 'northwest' || p.slug === 'bizee' || p.slug === 'stripe-atlas';
+              var estYr1 = isBanking
+                ? 0
+                : Math.max(0, res.year1Cash + p.serviceFee - (includesFirstYrRA && res.fRequiresRA ? RA_ANNUAL_FEE : 0));
+
+              var goHref = ['/api/go?p=', encodeURIComponent(p.slug), '&pos=vault'].join('');
+              return (
+                '<div class="partner-row ' + (idx === 0 ? 'partner-row--top' : '') + '">' +
+                  '<div class="partner-info">' +
+                    '<div class="partner-name-line">' +
+                      '<span class="partner-name">' + p.name + '</span>' +
+                      (idx === 0 ? '<span class="partner-fit partner-fit--best">Best Fit</span>' : '') +
+                      '<span class="partner-fit">' + p.badge + '</span>' +
+                    '</div>' +
+                    '<span class="partner-meta">' + p.priceHint + '</span>' +
+                    '<span class="partner-meta" style="color:var(--ink-dim)">' + p.bestFor + '</span>' +
+                  '</div>' +
+                  '<div class="partner-cta-col">' +
+                    '<span class="partner-est">' +
+                      (isBanking ? '$0/mo' : fmtMoney(estYr1) + ' <span style="font-size:10px;color:var(--ink-dim);font-weight:400;">Yr-1</span>') +
+                    '</span>' +
+                    '<a ' + 'href="' + goHref + '" target="_blank" rel="sponsored nofollow noopener" class="champagne-cta ' + (idx === 0 ? 'champagne-cta--primary' : '') + '">' +
+                      p.ctaLabel +
+                    '</a>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('');
+          }
+
+          // 12. Dynamic 1-Line Best-Fit Partner Strip inside Vault Hero
+          if (els.heroPartnerCopy && els.heroPartnerLink) {
+            var hpSlug = 'bizee';
+            var hpCopy = 'Lowest Yr-1 Cash for ' + res.fState.name + ' Domestic: Bizee ($0 + $' + res.fState.filing + ' state · 1st yr RA free)';
+            var hpCta = 'Check Bizee →';
+            if (state.home === 'INTL' && state.formation === 'DE') {
+              hpSlug = 'stripe-atlas';
+              hpCopy = 'Raising VC in Delaware? Stripe Atlas ($500 flat incl. EIN)';
+              hpCta = 'Explore Atlas →';
+            } else if (['WY', 'NM', 'DE', 'NV'].indexOf(state.formation) !== -1 || state.home === 'INTL') {
+              hpSlug = 'northwest';
+              hpCopy = 'Recommended for ' + res.fState.code + ' Privacy: Northwest ($39 + $' + res.fState.filing + ' state · 1st yr RA free)';
+              hpCta = 'Start Northwest →';
+            }
+            els.heroPartnerCopy.textContent = hpCopy;
+            els.heroPartnerLink.textContent = hpCta;
+            els.heroPartnerLink.setAttribute('href', ['/api/go?p=', hpSlug, '&pos=vault_hero'].join(''));
+          }
+        }
+
+        // 13. Broadcast Live Vault Scenario for LedgerEmailCapture sync
+        if (!COMPACT) {
+          var liveShareUrl = getShareUrl();
+          var pairLabel = res.isForeignTrap
+            ? (res.fState.code + ' + ' + res.hState.code)
+            : (state.home === 'INTL' ? (res.fState.code + ' Non-US') : (res.fState.code + ' Domestic'));
+          var scenarioTitle = pairLabel + ' ' + state.years + '-Year LLC Ledger (' + fmtMoney(res.total) + ')';
+          var scenarioBadge = 'Snapshot: ' + pairLabel + ' · ' + fmtMoney(res.total) + ' (' + state.years + '-Yr)';
+          window.__vaultScenario = {
+            url: liveShareUrl,
+            title: scenarioTitle,
+            badge: scenarioBadge,
+          };
+          try {
+            window.dispatchEvent(new CustomEvent('llcfeeledger:scenario', { detail: window.__vaultScenario }));
+          } catch (e) {}
+        }
+      }
+
+      // Wire Controls
+      if (els.presetStrip) {
+        els.presetStrip.addEventListener('click', function (e) {
+          var btn = e.target.closest('.preset-pill');
+          if (!btn) return;
+          var pf = btn.getAttribute('data-preset-f') || 'WY';
+          var ph = btn.getAttribute('data-preset-h') || 'CA';
+          var pr = Number(btn.getAttribute('data-preset-rev') || 250000);
+          var pid = btn.getAttribute('data-preset-id') || 'preset';
+          if (STATES[pf]) state.formation = pf;
+          if (STATES[ph]) state.home = ph;
+          state.revenue = REV_TIERS[nearestTierIndex(pr)];
+          trackToolUse('preset:' + pid);
+          syncUrlSilently();
+          render();
+          showToast('Loaded preset: ' + btn.textContent.trim());
+        });
+      }
+
+      if (els.formationPills) {
+        els.formationPills.addEventListener('click', function (e) {
+          var btn = e.target.closest('.state-pill');
+          if (!btn) return;
+          state.formation = btn.getAttribute('data-code') || 'WY';
+          trackToolUse('formation_pill:' + state.formation);
+          syncUrlSilently();
+          render();
+        });
+      }
+
+      if (els.allStatesToggle) {
+        els.allStatesToggle.addEventListener('click', function () {
+          allStatesOpen = !allStatesOpen;
+          render();
+        });
+      }
+
+      if (els.formationSelect) {
+        els.formationSelect.addEventListener('change', function () {
+          state.formation = els.formationSelect.value;
+          trackToolUse('formation_select:' + state.formation);
+          syncUrlSilently();
+          render();
+        });
+      }
+
+      if (els.homeStateSelect) {
+        els.homeStateSelect.addEventListener('change', function () {
+          state.home = els.homeStateSelect.value;
+          trackToolUse('home_select:' + state.home);
+          syncUrlSilently();
+          render();
+        });
+      }
+
+      if (els.quickHomeChips) {
+        els.quickHomeChips.addEventListener('click', function (e) {
+          var btn = e.target.closest('.micro-chip');
+          if (!btn) return;
+          state.home = btn.getAttribute('data-home') || 'CA';
+          trackToolUse('home_chip:' + state.home);
+          syncUrlSilently();
+          render();
+        });
+      }
+
+      if (els.revenueSlider) {
+        els.revenueSlider.addEventListener('input', function () {
+          var idx = Math.max(0, Math.min(REV_TIERS.length - 1, Number(els.revenueSlider.value) || 0));
+          state.revenue = REV_TIERS[idx];
+          trackToolUse('revenue_slider:' + state.revenue);
+          render();
+        });
+        els.revenueSlider.addEventListener('change', function () {
+          syncUrlSilently();
+        });
+      }
+
+      if (els.horizonControl) {
+        els.horizonControl.addEventListener('click', function (e) {
+          var btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.years = Number(btn.getAttribute('data-years')) || 5;
+          trackToolUse('horizon:' + state.years);
+          syncUrlSilently();
+          render();
+        });
+      }
+
+      if (els.raSwitch) {
+        function toggleRA(ev) {
+          if (ev) ev.preventDefault();
+          state.useRA = !state.useRA;
+          trackToolUse('ra_toggle:' + (state.useRA ? '1' : '0'));
+          syncUrlSilently();
+          render();
+        }
+        els.raSwitch.addEventListener('click', toggleRA);
+        els.raSwitch.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') toggleRA(e);
+        });
+      }
+
+      if (els.quickFixBtn) {
+        els.quickFixBtn.addEventListener('click', function () {
+          if (state.home !== 'INTL') {
+            state.formation = state.home;
+            trackToolUse('quick_fix:' + state.home);
+            syncUrlSilently();
+            render();
+            showToast('Switched to ' + STATES[state.home].name + ' Domestic LLC');
+          }
+        });
+      }
+
+      if (els.copyMemoBtn) {
+        els.copyMemoBtn.addEventListener('click', function () {
+          var res = calculateStructure(state.formation, state.home, state.revenue, state.years, state.useRA);
+          var dom = state.home !== 'INTL'
+            ? calculateStructure(state.home, state.home, state.revenue, state.years, state.useRA)
+            : null;
+          var lines = [
+            'LLC FEE LEDGER · ' + state.years + '-YEAR STATUTORY COMPLIANCE MEMO (2026 Q2)',
+            'Formation State: ' + res.fState.name + ' (' + res.fState.code + ')',
+            'Operating Home State: ' + res.hState.name,
+            'Projected Annual Revenue: ' + fmtMoney(state.revenue),
+            'Commercial Registered Agent: ' + (state.useRA ? 'Enabled ($125/yr)' : 'Self-Appointed (where permitted)'),
+            '--------------------------------------------------',
+            'Total ' + state.years + '-Year Compliance Cost: ' + fmtMoney(res.total),
+            'Year-1 Cash Required: ' + fmtMoney(res.year1Cash),
+            'Steady-State Annual Burn: ' + fmtMoney(res.annualBurn) + '/yr',
+            res.isForeignTrap && dom
+              ? 'WARNING: Foreign Qualification Trap active. Forming domestically in ' + res.hState.name + ' costs ' + fmtMoney(dom.total) + ' (saves ' + fmtMoney(Math.max(0, res.total - dom.total)) + ').'
+              : 'STATUS: Optimal single-jurisdiction alignment (zero duplicate foreign filings).',
+            'Scenario Link: ' + getShareUrl(),
+          ];
+          copyText(lines.join('\n'), 'Entity cost memo copied');
+        });
+      }
+
+      if (els.shareLinkBtn) {
+        els.shareLinkBtn.addEventListener('click', function () {
+          syncUrlSilently();
+          copyText(getShareUrl(), 'Scenario link copied');
+        });
+      }
+
+      if (els.exportPngBtn) {
+        els.exportPngBtn.addEventListener('click', exportPngLedgerCard);
+      }
+
+      render();
+    }
+
+    roots.forEach(initVault);
+  })();
+</script>

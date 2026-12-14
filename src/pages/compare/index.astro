@@ -1,0 +1,255 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { DATA_AUDIT_DATE, fmtUsd } from '../../data/states';
+import { ALL_COMPUTED_COMPARISONS } from '../../data/comparisons';
+
+const outOfStateRivals = ALL_COMPUTED_COMPARISONS.filter((c) => c.scenarioType === 'out-of-state-rivals');
+const homeVsTrap = ALL_COMPUTED_COMPARISONS.filter((c) => c.scenarioType === 'home-vs-foreign-trap');
+
+const pageTitle = '2026 LLC State Comparisons: 16 Head-to-Head Cost Audits';
+const pageDesc =
+  '16 head-to-head 2026 LLC state comparisons (WY vs DE, CA vs WY, TX vs DE, NY vs DE, WY vs NM & more) with live 5-year Foreign Qualification Trap math.';
+
+const compareFaqs = [
+  {
+    q: 'Why does forming a Wyoming or Delaware LLC cost more when you live in another US state?',
+    a: 'State Foreign Qualification laws require an out-of-state LLC to register as a Foreign LLC in the state where you physically manage the business. You end up paying formation, annual report, and Registered Agent fees in both states — adding $965 (Wyoming) to $2,735 (Delaware) in duplicate 5-year compliance costs.',
+  },
+  {
+    q: 'Did Delaware raise its annual LLC tax to $400 in 2026?',
+    a: 'Yes. Under Delaware House Bill 400 (HB 400), the mandatory flat annual LLC tax due June 1 increased from $300/yr to $400/yr, bringing 5-year Delaware statutory fees to $2,110 ($2,735 with a $125/yr commercial Registered Agent).',
+  },
+  {
+    q: 'Which state wins for Non-US international founders with no US office?',
+    a: 'New Mexico wins on lowest 5-year cost ($675 w/ $125/yr RA; $50 statutory) with anonymous public records, while Wyoming ($965 w/ RA; $340 statutory) wins if you want explicitly codified single-member charging order protection.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'State Comparisons', item: `${SITE.url}/compare/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: compareFaqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/compare/`}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: '5-Year Fee Vault', desc: 'Model any two states custom with your exact revenue tier.', href: '/#vault', label: 'Launch Vault →' },
+    { title: '51-State Fee Directory', desc: 'Filter and rank every US state + D.C. side by side.', href: '/states/', label: 'All 51 States →' },
+    { title: 'Anonymous LLC States', desc: 'Rank WY, NM, SD, NV & DE by 5-year cost and real privacy limits.', href: '/anonymous-llc-states/', label: 'Privacy Audit →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <section data-track-sec="compare-hub-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-8 sm:pt-12">
+      <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/" class="hover:underline" style="color:var(--gold)">Home</a>
+        <span>/</span>
+        <span>State Comparisons</span>
+      </nav>
+
+      <div class="pb-8 border-b space-y-4" style="border-color:var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.16em]" style="color:var(--gold)">
+          {DATA_AUDIT_DATE} Statutory Showdowns · 16 Audited Matchups
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          2026 Head-to-Head LLC State Comparisons
+        </h1>
+        <p class="text-sm sm:text-base leading-relaxed max-w-3xl" style="color:var(--ink-secondary)">
+          Every comparison below computes real 5-year cash outlay directly from 2026 statutory fee tables — including Delaware’s HB 400 $400/yr tax, California’s $800 FTB floor, Texas’s $750 Foreign Qualification penalty, and New York’s 6-week publication law. Every matchup declares an explicit mathematical winner.
+        </p>
+        <div class="flex flex-wrap gap-2 pt-1 text-xs font-mono">
+          <a href="/anonymous-llc-states/" class="rounded-full px-3 py-1.5 transition" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline);color:var(--gold)">
+            Anonymous LLC States →
+          </a>
+          <a href="/zero-annual-report-llc-states/" class="rounded-full px-3 py-1.5 transition" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline);color:var(--gold)">
+            $0 Annual Report States →
+          </a>
+          <a href="/non-us-founder-llc/" class="rounded-full px-3 py-1.5 transition" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline);color:var(--gold)">
+            Non-US Founder Guide →
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Group 1: Out-of-State & Non-US Rivals -->
+    <section data-track-sec="compare-rivals" class="mx-auto max-w-6xl px-4 sm:px-6 pb-10 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--jade)">Non-US &amp; Borderless Formation Hubs</div>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-1" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Out-of-State Rival Showdowns ({outOfStateRivals.length})
+          </h2>
+        </div>
+        <span class="font-mono text-xs" style="color:var(--ink-muted)">Includes mandatory $125/yr commercial RA</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {outOfStateRivals.map((c) => (
+          <a
+            href={`/compare/${c.slug}/`}
+            class="group rounded-2xl p-5 flex flex-col justify-between gap-4 transition"
+            style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+          >
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold)">
+                  {c.stateA} vs {c.stateB}
+                </span>
+                <span class="font-mono text-[11px] font-semibold" style="color:var(--jade)">
+                  Winner: {c.winnerState.short}
+                </span>
+              </div>
+              <h3 class="text-lg font-semibold leading-snug group-hover:underline" style="color:var(--ink-primary)">
+                {c.headline}
+              </h3>
+              <div class="grid grid-cols-2 gap-2 pt-1 font-mono text-xs">
+                <div class="rounded-lg p-2.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+                  <div class="text-[10px]" style="color:var(--ink-muted)">{c.recordA.short} (5-Yr)</div>
+                  <div class="text-sm font-bold mt-0.5" style={`color:${c.winnerCode === c.stateA ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(c.primaryA.total)}</div>
+                </div>
+                <div class="rounded-lg p-2.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+                  <div class="text-[10px]" style="color:var(--ink-muted)">{c.recordB.short} (5-Yr)</div>
+                  <div class="text-sm font-bold mt-0.5" style={`color:${c.winnerCode === c.stateB ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(c.primaryB.total)}</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t text-xs font-mono" style="border-color:var(--gold-hairline-subtle)">
+              <span style="color:var(--jade)">Saves {fmtUsd(c.primarySavings5Yr)} / 5yr</span>
+              <span style="color:var(--gold)">Read audit →</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Group 2: Home State vs Foreign Qualification Trap -->
+    <section data-track-sec="compare-traps" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">US Resident Reality Checks</div>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-1" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Home State vs. Out-of-State Foreign Trap ({homeVsTrap.length})
+          </h2>
+        </div>
+        <span class="font-mono text-xs" style="color:var(--ink-muted)">Modeled at $150k annual revenue w/ commercial RA</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {homeVsTrap.map((c) => (
+          <a
+            href={`/compare/${c.slug}/`}
+            class="group rounded-2xl p-5 flex flex-col justify-between gap-4 transition"
+            style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+          >
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold px-2 py-0.5 rounded" style="background:var(--amber-bg);color:var(--amber)">
+                  {c.stateA} Resident Audit
+                </span>
+                <span class="font-mono text-[11px] font-semibold" style="color:var(--jade)">
+                  Winner: {c.winnerState.short}
+                </span>
+              </div>
+              <h3 class="text-lg font-semibold leading-snug group-hover:underline" style="color:var(--ink-primary)">
+                {c.headline}
+              </h3>
+              <div class="grid grid-cols-2 gap-2 pt-1 font-mono text-xs">
+                <div class="rounded-lg p-2.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+                  <div class="text-[10px]" style="color:var(--ink-muted)">Domestic {c.recordA.short}</div>
+                  <div class="text-sm font-bold mt-0.5" style="color:var(--jade)">{fmtUsd(c.primaryA.total)}</div>
+                </div>
+                <div class="rounded-lg p-2.5" style="background:var(--bg-recess);border:1px solid var(--amber-border)">
+                  <div class="text-[10px]" style="color:var(--ink-muted)">{c.recordB.short} Foreign Trap</div>
+                  <div class="text-sm font-bold mt-0.5" style="color:var(--amber)">{fmtUsd(c.primaryB.total)}</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t text-xs font-mono" style="border-color:var(--gold-hairline-subtle)">
+              <span style="color:var(--amber)">Trap Penalty: +{fmtUsd(c.primarySavings5Yr)}</span>
+              <span style="color:var(--gold)">Inspect audit →</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Summary Ledger Table + Winner Methodology + FAQs -->
+    <section data-track-sec="compare-summary" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-6">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">5-Year Verdict Matrix</div>
+            <h2 class="text-2xl sm:text-3xl font-normal mt-1" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              2026 Most-Searched LLC Matchups at a Glance
+            </h2>
+          </div>
+          <a href="/#vault" class="champagne-cta champagne-cta--primary" style="padding:10px 16px;font-size:12px;border-radius:10px">
+            Run Custom Pair in Vault →
+          </a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm font-mono">
+            <thead>
+              <tr class="border-b" style="border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-2.5 pr-4">Matchup</th>
+                <th class="py-2.5 px-3">Option A (5-Yr)</th>
+                <th class="py-2.5 px-3">Option B (5-Yr)</th>
+                <th class="py-2.5 px-3">Winner</th>
+                <th class="py-2.5 pl-3">5-Yr Savings</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color:var(--gold-hairline-subtle);color:var(--ink-secondary)">
+              {ALL_COMPUTED_COMPARISONS.slice(0, 8).map((c) => (
+                <tr>
+                  <td class="py-2.5 pr-4"><a href={`/compare/${c.slug}/`} class="hover:underline" style="color:var(--ink-primary)">{c.recordA.short} vs {c.recordB.short}</a></td>
+                  <td class="py-2.5 px-3">{fmtUsd(c.primaryA.total)}</td>
+                  <td class="py-2.5 px-3">{fmtUsd(c.primaryB.total)}</td>
+                  <td class="py-2.5 px-3" style="color:var(--jade)">{c.winnerState.short}</td>
+                  <td class="py-2.5 pl-3" style="color:var(--gold)">{fmtUsd(c.primarySavings5Yr)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ul class="space-y-1.5 text-sm list-disc pl-5 pt-2" style="color:var(--ink-secondary)">
+          <li><strong style="color:var(--ink-primary)">Zero Affiliate Bias:</strong> Every winner is computed strictly from 2026 Secretary of State statutory fees and Foreign Qualification nexus statutes.</li>
+          <li><strong style="color:var(--ink-primary)">5-Year Cash Horizon:</strong> Low Year-1 filing fees (like Arkansas $45 or Kentucky $40) are audited against mandatory recurring franchise taxes.</li>
+          <li><strong style="color:var(--ink-primary)">Delaware HB 400 Included:</strong> All Delaware comparisons reflect the current $400/yr flat annual LLC tax due June 1.</li>
+        </ul>
+      </div>
+
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Frequently Asked Questions
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {compareFaqs.map((f) => (
+            <div class="py-3.5 first:pt-0 last:pb-0">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm mt-1 leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

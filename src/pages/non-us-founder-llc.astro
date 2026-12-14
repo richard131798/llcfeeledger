@@ -1,0 +1,391 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import LedgerEmailCapture from '../components/LedgerEmailCapture.astro';
+import { SITE } from '../config/site';
+import {
+  STATES,
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  calculateStructure,
+  getOfficialSource,
+  fmtUsd,
+} from '../data/states';
+import { AFFILIATE_PARTNERS } from '../data/affiliates';
+import { buildHreflang } from '../lib/i18n-es';
+
+const pageTitle = 'Best US LLC State for Non-US Founders (2026 Cost Audit)';
+const pageDesc =
+  '2026 Non-US founder US LLC audit: New Mexico ($675), Wyoming ($965) vs Delaware ($2,735) over 5 yrs w/ RA, $0 Foreign Qual rules & IRS Form 5472 penalty.';
+
+const nonUsCodes = ['NM', 'TX', 'WY', 'SD', 'FL', 'NV', 'DE'] as const;
+const nonUsRows = nonUsCodes.map((code) => ({
+  state: STATES[code],
+  intl: calculateStructure(code, 'INTL', 150000, 5, true),
+  statOnly: calculateStructure(code, code, 150000, 5, false),
+  source: getOfficialSource(code),
+}));
+
+const nmIntl = nonUsRows.find((r) => r.state.code === 'NM')!.intl;
+const wyIntl = nonUsRows.find((r) => r.state.code === 'WY')!.intl;
+const deIntl = nonUsRows.find((r) => r.state.code === 'DE')!.intl;
+const nvIntl = nonUsRows.find((r) => r.state.code === 'NV')!.intl;
+const caWyTrap = calculateStructure('WY', 'CA', 150000, 5, true);
+
+const northwest = AFFILIATE_PARTNERS[0];
+const stripeAtlas = AFFILIATE_PARTNERS[3];
+const mercury = AFFILIATE_PARTNERS[4];
+const irsSource = getOfficialSource('INTL');
+
+const faqs = [
+  {
+    q: 'Which US state is best for a Non-US founder forming an LLC in 2026?',
+    a: `Wyoming (${fmtUsd(wyIntl.total)} over 5 years including mandatory $${RA_ANNUAL_FEE}/yr US Registered Agent) is the best all-around choice for global SaaS, agency, and e-commerce founders thanks to 5/5 public anonymity, 0% state income tax, and strong single-member charging order protection. New Mexico (${fmtUsd(nmIntl.total)}/5yr w/ RA) wins strictly on lowest cash cost with zero annual state reports. Reserve Delaware (${fmtUsd(deIntl.total)}/5yr as an LLC) for VC-backed Delaware C-Corps.`,
+  },
+  {
+    q: 'Why do Non-US founders pay $0 in Foreign Qualification fees?',
+    a: 'Foreign Qualification is triggered only when an LLC has physical nexus inside a US state (a resident manager, US office, W-2 staff, or US warehouse inventory). A Non-US founder operating remotely from abroad with zero US physical presence has no domestic home state — so you register cleanly in one state (WY or NM) and avoid duplicate registrations completely.',
+  },
+  {
+    q: 'What is IRS Form 5472, and why is the penalty $25,000?',
+    a: 'Under IRC §6038A, every 25%+ foreign-owned single-member US LLC (disregarded entity) must file Pro Forma Form 1120 plus IRS Form 5472 by April 15 every year whenever any reportable transaction occurs — including simply funding the LLC or paying its formation fees from a personal account. Missing or filing Form 5472 late carries an automatic $25,000 IRS penalty per form per year.',
+  },
+  {
+    q: 'Can a Non-US founder open Stripe and Mercury with a Wyoming or New Mexico LLC without an SSN?',
+    a: 'Yes. You obtain an IRS EIN without an SSN by faxing Form SS-4 to the IRS (typically 1–3 weeks). With your stamped Articles of Organization, CP-575/147C EIN confirmation letter, passport, and signed Operating Agreement, both Stripe and Mercury onboard eligible Non-US Wyoming and New Mexico LLCs.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Non-US Founder US LLC', item: `${SITE.url}/non-us-founder-llc/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/non-us-founder-llc/`}
+  hreflangLinks={buildHreflang('/non-us-founder-llc/', '/es/llc-no-residentes/')}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: 'Wyoming vs. Delaware HB 400', desc: 'Exact $1,770 5-year savings audit for Non-US founders.', href: '/compare/wyoming-vs-delaware/', label: 'Compare WY vs DE →' },
+    { title: 'Anonymous LLC States Audit', desc: 'Privacy limits & .gov rules across NM, WY, SD, NV & DE.', href: '/anonymous-llc-states/', label: 'Privacy Audit →' },
+    { title: 'Non-US 5-Year Vault Mode', desc: 'Pre-loaded with Non-US (INTL) zero-Foreign-Trap math.', href: '/?f=WY&h=INTL#vault', label: 'Open Vault →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero + Front-Loaded Verdict -->
+    <section data-track-sec="nonus-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-8 sm:pt-12">
+      <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/" class="hover:underline" style="color:var(--gold)">Home</a>
+        <span>/</span>
+        <span>Non-US Founder US LLC (2026)</span>
+      </nav>
+
+      <div class="space-y-5 pb-8 border-b" style="border-color:var(--gold-hairline)">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">
+          <span>{DATA_AUDIT_DATE} International Founder Ledger</span>
+          <span style="color:var(--gold-hairline-strong)">•</span>
+          <span>Zero US Domestic Nexus · Mandatory ${RA_ANNUAL_FEE}/yr RA Included</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Best US LLC State for Non-US Founders (2026 Cost &amp; Tax Audit)
+        </h1>
+
+        <div class="rounded-2xl p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+          <div class="lg:col-span-8 space-y-2">
+            <div class="inline-flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em] font-bold" style="color:var(--jade)">
+              <span>2026 Non-US Verdict: NM ({fmtUsd(nmIntl.total)}) Lowest Cash · WY ({fmtUsd(wyIntl.total)}) Default Winner · DE ({fmtUsd(deIntl.total)}) VC Only</span>
+            </div>
+            <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-primary)">
+              International founders operating outside the United States with zero US offices, warehouses, or W-2 staff legally pay <strong>$0 in Foreign Qualification fees</strong>. Including a mandatory ${RA_ANNUAL_FEE}/yr US commercial Registered Agent ($625 over 5 years), your true 5-year all-in state + RA bill is <strong>{fmtUsd(nmIntl.total)} in New Mexico</strong>, <strong>{fmtUsd(wyIntl.total)} in Wyoming</strong>, or <strong>{fmtUsd(deIntl.total)} in Delaware</strong> (after HB 400 lifted Delaware’s flat tax to $400/yr). Pick <strong>Wyoming</strong> as the default global LLC winner, <strong>New Mexico</strong> to eliminate annual state reports, and <strong>Delaware exclusively as a C-Corp</strong> if raising institutional US venture capital.
+            </p>
+          </div>
+
+          <div class="lg:col-span-4 space-y-2.5">
+            <a
+              href="/api/go?p=northwest&pos=nonus_hub"
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="champagne-cta champagne-cta--primary w-full"
+              style="padding:12px 16px;font-size:13px;border-radius:12px"
+            >
+              Form WY / NM LLC via {northwest.name} →
+            </a>
+            <a
+              href="/?f=WY&h=INTL#vault"
+              class="w-full inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+            >
+              Model Non-US Scenario in Vault →
+            </a>
+            <p class="text-[10.5px] leading-snug" style="color:var(--ink-muted)">
+              Sponsored partner link ({northwest.priceHint}). We may earn a referral fee at zero extra cost to you.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Non-US 5-Year Decision Matrix -->
+    <section data-track-sec="nonus-matrix" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color:var(--gold-hairline)">
+          <div>
+            <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">5-Year All-In Non-US Cashflow (Includes Mandatory ${RA_ANNUAL_FEE}/yr US RA)</div>
+            <h2 class="text-xl sm:text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              2026 Non-US Founder Decision Matrix Across Top 7 Jurisdictions
+            </h2>
+          </div>
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">Zero US physical nexus modeled</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[740px] text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase border-b" style="background:var(--bg-recess);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3.5 px-5">Jurisdiction</th>
+                <th class="py-3.5 px-3 text-right">Year-1 Cash (w/ RA)</th>
+                <th class="py-3.5 px-3 text-right">Annual Burn (Yr 2–5)</th>
+                <th class="py-3.5 px-3 text-right">5-Yr All-In Total</th>
+                <th class="py-3.5 px-3 text-center">Privacy / Shield</th>
+                <th class="py-3.5 px-5">2026 Non-US Verdict</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+              {nonUsRows.map((row) => (
+                <tr>
+                  <td class="py-3.5 px-5 font-semibold">
+                    <a href={`/state/${row.state.slug}/`} class="hover:underline" style="color:var(--ink-primary)">
+                      {row.state.name} ({row.state.code})
+                    </a>
+                  </td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-secondary)">{fmtUsd(row.intl.year1Cash)}</td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-secondary)">{fmtUsd(row.intl.annualBurn)}/yr</td>
+                  <td class="py-3.5 px-3 text-right font-mono font-bold" style={`color:${row.intl.total <= 975 ? 'var(--jade)' : row.intl.total >= 2000 ? 'var(--amber)' : 'var(--gold)'}`}>
+                    {fmtUsd(row.intl.total)}
+                  </td>
+                  <td class="py-3.5 px-3 text-center font-mono text-xs" style="color:var(--ink-secondary)">
+                    {row.state.privacy}/5 · {row.state.protection}/5
+                  </td>
+                  <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">
+                    {row.state.code === 'NM' && 'Lowest cash ($50 filing + $0/yr reports). Best for lean/multi-entity tests.'}
+                    {row.state.code === 'WY' && 'Default global LLC winner: 5/5 privacy, 0% tax, strong single-member shield.'}
+                    {row.state.code === 'TX' && '$40 cheaper than WY over 5 yrs, but public PIR lists managers ($300 upfront).'}
+                    {row.state.code === 'SD' && 'Close runner-up to WY ($10 more over 5 yrs); solid charging-order law.'}
+                    {row.state.code === 'FL' && 'Public Sunbiz names + $400 late-fee cliff; weaker single-member shield.'}
+                    {row.state.code === 'NV' && `Overpriced ($425 Yr-1 + $350/yr). Burns ${fmtUsd(nvIntl.total - wyIntl.total)} extra vs WY.`}
+                    {row.state.code === 'DE' && `HB 400 $400/yr tax burns ${fmtUsd(deIntl.total - wyIntl.total)} extra vs WY. Use for VC C-Corp only.`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Zero Foreign Qual Proof + IRS Form 5472 $25,000 Alert -->
+    <section data-track-sec="nonus-tax-alert" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 rounded-2xl p-6 space-y-3" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--jade)">Why Non-US Founders Escape the Foreign Trap</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          $0 Home-State Foreign Qualification — With One Physical Exception
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          A founder living in California who forms a Wyoming LLC pays <strong>{fmtUsd(caWyTrap.total)}</strong> over 5 years because California Revenue &amp; Taxation Code §23101 enforces dual-state Foreign Qualification. A Non-US founder living in London, Berlin, Singapore, Bangalore, or Buenos Aires with no US physical office or US W-2 employees has <strong>zero domestic state nexus</strong> — keeping your exact 5-year Wyoming cost at <strong>{fmtUsd(wyIntl.total)}</strong>.
+        </p>
+        <ul class="space-y-2 text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li><strong style="color:var(--ink-primary)">Remote Software, SaaS &amp; Agencies:</strong> Selling digital subscriptions or remote services to US clients from abroad does NOT trigger state Foreign Qualification or US Effectively Connected Income (ECI).</li>
+          <li><strong style="color:var(--ink-primary)">Physical Inventory Exception (Amazon FBA / 3PL):</strong> Storing physical goods inside US warehouses can create state sales-tax nexus and US ECI — verify with a cross-border CPA before shipping physical inventory.</li>
+          <li><strong style="color:var(--ink-primary)">Mandatory US Commercial RA:</strong> Because you lack a US physical street address, every state requires a commercial Registered Agent (${RA_ANNUAL_FEE}/yr = $625 over 5 years) to receive official legal notices.</li>
+        </ul>
+      </div>
+
+      <div class="lg:col-span-6 rounded-2xl p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">Critical Federal Compliance Alert · IRC §6038A</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          IRS Form 5472 + Pro Forma Form 1120 ($25,000 Late Penalty)
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-primary)">
+          State compliance in New Mexico ($0/yr) or Wyoming ($60/yr) is simple, but federal IRS compliance is unforgiving. Every 25%+ foreign-owned single-member US LLC (disregarded entity) MUST file <strong>Pro Forma Form 1120 + IRS Form 5472</strong> by <strong>April 15</strong> every year — even if your LLC earned <strong>$0 revenue and $0 profit</strong>.
+        </p>
+        <ul class="space-y-2 text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li><strong style="color:var(--ink-primary)">What Triggers Reporting:</strong> Any monetary transfer between you (the foreign owner) and the LLC — including wiring $100 to pay your state filing fee or funding a Mercury account — is a reportable transaction.</li>
+          <li><strong style="color:var(--ink-primary)">Automatic $25,000 Penalty:</strong> Under Treas. Reg. §1.6038A-2, filing Form 5472 late, incomplete, or omitting it triggers an automatic $25,000 penalty per form per year, plus additional $25,000 increments if uncured after IRS notice.</li>
+          <li><strong style="color:var(--ink-primary)">Official IRS Authority:</strong> Verify current filing rules directly at{' '}
+            <a href={irsSource.url} target="_blank" rel="noopener noreferrer" class="font-semibold underline" style="color:var(--gold)">
+              irs.gov/forms-pubs/about-form-5472 ↗
+            </a>.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Context-Matched Partner Stack (3 Scenarios) -->
+    <section data-track-sec="nonus-partners" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 space-y-4">
+      <div class="space-y-1">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Context-Matched 2026 Non-US Launch Stack</div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Match the Right Provider to Your Exact Entity Track
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-2xl p-5 flex flex-col justify-between gap-4" style="background:var(--bg-velvet);border:1px solid var(--jade-border)">
+          <div class="space-y-2">
+            <span class="inline-block font-mono text-[10px] uppercase px-2 py-0.5 rounded" style="background:var(--jade-bg);color:var(--jade)">Bootstrapped WY / NM LLC</span>
+            <h3 class="text-lg font-semibold" style="color:var(--ink-primary)">{northwest.name}</h3>
+            <div class="font-mono text-xs" style="color:var(--gold)">{northwest.priceHint}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              Ideal for Non-US founders forming in Wyoming ({fmtUsd(wyIntl.total)}/5yr) or New Mexico ({fmtUsd(nmIntl.total)}/5yr). Privacy-by-default physical US street address and flat ${northwest.raRenewalYearly}/yr Registered Agent renewals.
+            </p>
+          </div>
+          <a href="/api/go?p=northwest&pos=nonus_llc" rel="sponsored nofollow noopener" target="_blank" class="champagne-cta champagne-cta--primary w-full" style="padding:11px 14px;font-size:12.5px;border-radius:10px">
+            Form WY / NM via Northwest →
+          </a>
+        </div>
+
+        <div class="rounded-2xl p-5 flex flex-col justify-between gap-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="space-y-2">
+            <span class="inline-block font-mono text-[10px] uppercase px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold)">VC-Backed Delaware C-Corp</span>
+            <h3 class="text-lg font-semibold" style="color:var(--ink-primary)">{stripeAtlas.name}</h3>
+            <div class="font-mono text-xs" style="color:var(--gold)">{stripeAtlas.priceHint}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              Skip the Delaware LLC completely if raising institutional US venture capital. Stripe Atlas incorporates a Delaware C-Corp with 83(b) election templates, expedited IRS EIN, and instant Stripe rails.
+            </p>
+          </div>
+          <a href="/api/go?p=stripe-atlas&pos=nonus_vc" rel="sponsored nofollow noopener" target="_blank" class="champagne-cta w-full" style="padding:11px 14px;font-size:12.5px;border-radius:10px">
+            Explore Stripe Atlas C-Corp →
+          </a>
+        </div>
+
+        <div class="rounded-2xl p-5 flex flex-col justify-between gap-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="space-y-2">
+            <span class="inline-block font-mono text-[10px] uppercase px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold)">Post-EIN US Operating Bank</span>
+            <h3 class="text-lg font-semibold" style="color:var(--ink-primary)">{mercury.name}</h3>
+            <div class="font-mono text-xs" style="color:var(--gold)">{mercury.priceHint}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              Once your stamped Articles of Organization and IRS CP-575/147C EIN letter arrive, Mercury provides $0/mo USD checking, ACH/wire rails, and virtual debit/credit cards for eligible global founders.
+            </p>
+          </div>
+          <a href="/api/go?p=mercury&pos=nonus_bank" rel="sponsored nofollow noopener" target="_blank" class="champagne-cta w-full" style="padding:11px 14px;font-size:12.5px;border-radius:10px">
+            Open Mercury ($0/mo) →
+          </a>
+        </div>
+      </div>
+
+      <p class="text-[11px]" style="color:var(--ink-muted)">
+        FTC Disclosure: Links above route via <code>/api/go</code> with <code>rel="sponsored nofollow noopener"</code>. We may earn a referral commission at zero cost to you; statutory fees are identical when filing directly with each Secretary of State.
+      </p>
+    </section>
+
+    <!-- Non-US Launch Checklist + When to Walk Away -->
+    <section data-track-sec="nonus-walk-away" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 rounded-2xl p-6 space-y-3" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">7-Step Non-US Filing Sequence</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Clean Launch Sequence Without an SSN
+        </h2>
+        <ul class="space-y-2 text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li>Pick Wyoming ({fmtUsd(wyIntl.total)}/5yr) or New Mexico ({fmtUsd(nmIntl.total)}/5yr) for a bootstrapped LLC, or Delaware C-Corp for VC.</li>
+          <li>Appoint a commercial US Registered Agent with a physical street address (never a bare PO Box).</li>
+          <li>File Articles of Organization and draft a signed single-member Operating Agreement immediately.</li>
+          <li>Apply for an IRS EIN via faxed Form SS-4 (no SSN or ITIN required; 1–3 weeks turnaround).</li>
+          <li>Open USD business banking (Mercury or Relay) and configure Stripe with live legal pages.</li>
+          <li>Calendar April 15 every year for IRS Form 5472 + Pro Forma Form 1120 (budget $250–$600/yr).</li>
+        </ul>
+      </div>
+
+      <div class="lg:col-span-6 rounded-2xl p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">When to Walk Away From a Non-US US LLC</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Stop Before Forming If These Apply
+        </h2>
+        <ul class="space-y-2.5 text-sm leading-relaxed" style="color:var(--ink-primary)">
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>You are raising US institutional VC:</strong> Investors require a Delaware C-Corp, not a pass-through LLC.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>Your home country penalizes US hybrid LLCs:</strong> The UK (HMRC), Germany, and several EU tax authorities can classify a pass-through US LLC as an opaque corporation — causing double taxation unless structured carefully with a local tax advisor.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>You plan to ignore IRS Form 5472:</strong> A $0-profit LLC is not exempt. Skipping April 15 compliance invites a $25,000 IRS penalty that dwarfs any state savings.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Verified Official .gov Sources -->
+    <section data-track-sec="nonus-sources" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Verified Official Federal &amp; State .gov Sources</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Primary Government References
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div class="rounded-xl p-3.5 space-y-1" style="background:var(--bg-recess);border:1px solid var(--amber-border)">
+            <div class="font-mono font-semibold" style="color:var(--amber)">IRS Federal Reporting</div>
+            <a href={irsSource.url} target="_blank" rel="noopener noreferrer" class="block font-medium hover:underline" style="color:var(--ink-primary)">
+              {irsSource.label} ↗
+            </a>
+            <p style="color:var(--ink-muted)">{irsSource.statute}</p>
+          </div>
+          {['WY', 'NM', 'DE', 'NV', 'TX'].map((code) => {
+            const src = getOfficialSource(code);
+            return (
+              <div class="rounded-xl p-3.5 space-y-1" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+                <div class="font-mono font-semibold" style="color:var(--gold)">{STATES[code].name} ({code})</div>
+                <a href={src.url} target="_blank" rel="noopener noreferrer" class="block font-medium hover:underline" style="color:var(--ink-primary)">
+                  {src.label} ↗
+                </a>
+                <p style="color:var(--ink-muted)">{src.statute}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQs + Email Capture -->
+    <section data-track-sec="nonus-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-6">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Non-US Founder LLC FAQ (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {faqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <LedgerEmailCapture
+        compact={true}
+        contextTitle="2026 Non-US Founder US LLC Cost & Form 5472 Ledger"
+        contextUrl="/non-us-founder-llc/"
+      />
+    </section>
+  </div>
+</BaseLayout>

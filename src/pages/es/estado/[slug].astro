@@ -1,0 +1,829 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { SITE } from '../../../config/site';
+import {
+  ALL_US_STATES,
+  STATES,
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  calculateStructure,
+  rankAll51States,
+  getOfficialSource,
+  fmtUsd,
+  type StateFeeRecord,
+} from '../../../data/states';
+import {
+  buildHreflang,
+  getEsStateName,
+  getEsStateShort,
+  getEsCadence,
+  getEsDueDate,
+  getEsIncomeTax,
+  getEsLatePenalty,
+  getEsStateIntro,
+  getEsWhoShouldSkip,
+  pickEsPartner,
+} from '../../../lib/i18n-es';
+
+export function getStaticPaths() {
+  return ALL_US_STATES.map((state) => ({
+    params: { slug: state.slug },
+    props: { state },
+  }));
+}
+
+interface Props {
+  state: StateFeeRecord;
+}
+
+const { state } = Astro.props;
+const code = state.code;
+const esName = getEsStateName(code);
+const esShort = getEsStateShort(code);
+const isFormationHub = ['WY', 'DE', 'NM', 'NV'].includes(code);
+const officialSource = getOfficialSource(code);
+
+const domSelfRA = calculateStructure(code, code, 150000, 5, false);
+const domWithRA = calculateStructure(code, code, 150000, 5, true);
+const nonUsWithRA = calculateStructure(code, 'INTL', 150000, 5, true);
+
+// Mini-simulator initial SSR ($100k)
+const simInit = calculateStructure(code, isFormationHub ? 'INTL' : code, 100000, 5, isFormationHub);
+const wyTrap = calculateStructure('WY', code, 150000, 5, true);
+const deTrap = calculateStructure('DE', code, 150000, 5, true);
+const wyTrapPenalty = wyTrap.total - domWithRA.total;
+const deTrapPenalty = deTrap.total - domWithRA.total;
+
+const ranked51 = rankAll51States(false, 100000);
+const rankIndex = ranked51.findIndex((r) => r.state.code === code);
+const nationalRank = rankIndex >= 0 ? rankIndex + 1 : 25;
+
+// Neighboring / peer states by 5-year cost + key benchmark states
+const peerCandidates = [
+  ranked51[Math.max(0, rankIndex - 2)],
+  ranked51[Math.max(0, rankIndex - 1)],
+  ranked51[Math.min(ranked51.length - 1, rankIndex + 1)],
+  ranked51[Math.min(ranked51.length - 1, rankIndex + 2)],
+  ranked51[0],
+  ranked51[1],
+]
+  .filter((r, i, arr) => r && r.state.code !== code && arr.findIndex((x) => x?.state.code === r.state.code) === i)
+  .slice(0, 4);
+
+const topHubLinks = ['WY', 'NM', 'DE', 'FL', 'TX', 'CA']
+  .filter((c) => c !== code)
+  .slice(0, 4)
+  .map((c) => ({
+    code: c,
+    slug: STATES[c].slug,
+    esName: getEsStateName(c),
+    fiveYr: calculateStructure(c, c, 100000, 5, false).total,
+    intlFiveYr: calculateStructure(c, 'INTL', 100000, 5, true).total,
+  }));
+
+const cadenceEs = getEsCadence(state);
+const dueDateEs = getEsDueDate(state);
+const incomeTaxEs = getEsIncomeTax(state);
+const latePenaltyEs = getEsLatePenalty(state);
+const stateIntroEs = getEsStateIntro(state);
+const whoShouldSkipEs = getEsWhoShouldSkip(state);
+
+const recommendedPartner = pickEsPartner(code, isFormationHub ? 'INTL' : code);
+const partnerHref = `/api/go?p=${recommendedPartner.slug}&pos=es_state_${code.toLowerCase()}`;
+const calcDeepHref = `/es/?f=${code}&h=${isFormationHub ? 'INTL' : code}&y=5&ra=${isFormationHub ? '1' : '0'}`;
+
+const pickFeeSlice = (s: StateFeeRecord) => ({
+  code: s.code,
+  short: getEsStateShort(s.code),
+  filing: s.filing,
+  annual: s.annual,
+  minTax: s.minTax,
+  foreignQual: s.foreignQual,
+  pubFee: s.pubFee,
+});
+
+const simBootPayload = JSON.stringify({
+  code,
+  isFormationHub,
+  raFee: RA_ANNUAL_FEE,
+  states: {
+    [code]: pickFeeSlice(state),
+    WY: pickFeeSlice(STATES.WY),
+    DE: pickFeeSlice(STATES.DE),
+  },
+});
+
+const costTag = fmtUsd(domSelfRA.total);
+const pageTitle = `LLC en ${esName} 2026: Tarifas y Costo Real a 5 Años (${costTag})`;
+const pageDesc = isFormationHub
+  ? `Tarifas LLC en ${esName} 2026: registro ${fmtUsd(state.filing)} USD, ${costTag} estatal en 5 años (${fmtUsd(nonUsWithRA.total)} para no residentes con AR). Impuestos, multas y cuándo evitarlo.`
+  : `Tarifas LLC en ${esName} 2026: Año 1 ${fmtUsd(domSelfRA.year1Cash)} USD, ${costTag} estatal en 5 años vs ${fmtUsd(wyTrap.total)} trampa Foreign Qualification. Guía completa.`;
+
+const faqs = [
+  {
+    q: `¿Cuánto cuesta abrir y mantener una LLC en ${esName} durante 5 años en 2026?`,
+    a: `Una LLC doméstica en ${esName} cuesta ${fmtUsd(domSelfRA.total)} USD en tarifas estatales durante 5 años (${fmtUsd(domSelfRA.year1Cash)} USD en el Año 1 y ${fmtUsd(domSelfRA.annualBurn)} USD/año en renovaciones a $150,000 de ingresos). Al sumar un Agente Registrado comercial de $${RA_ANNUAL_FEE} USD/año, el total a 5 años sube a ${fmtUsd(domWithRA.total)} USD.`,
+  },
+  isFormationHub
+    ? {
+        q: `¿Cuánto cuesta una LLC en ${esName} para un fundador no residente en Latinoamérica o España?`,
+        a: `Incluyendo el Agente Registrado estadounidense obligatorio ($${RA_ANNUAL_FEE} USD/año), un fundador no residente paga ${fmtUsd(nonUsWithRA.year1Cash)} USD en el Año 1 y ${fmtUsd(nonUsWithRA.total)} USD acumulados en 5 años en ${esName}, con $0 de Foreign Qualification siempre que no tengas oficina ni empleados W-2 en EE. UU. Recuerda presentar anualmente el Formulario 5472 del IRS.`,
+      }
+    : {
+        q: `Si vivo en ${esName}, ¿ahorro dinero abriendo mi LLC en Wyoming o Delaware?`,
+        a: `No. Operar activamente tu negocio desde ${esName} genera nexo físico local. Formar en Wyoming o Delaware te obliga a tramitar Foreign Qualification en ${esName} (${fmtUsd(state.foreignQual)} USD) y pagar impuestos/informes en ambos estados: ${fmtUsd(wyTrap.total)} USD en 5 años con Wyoming (+${fmtUsd(wyTrapPenalty)} USD de sobrecosto) o ${fmtUsd(deTrap.total)} USD con Delaware (+${fmtUsd(deTrapPenalty)} USD).`,
+      },
+  {
+    q: `¿Cuándo vence el informe anual o impuesto de una LLC en ${esName} y cuál es la multa por mora?`,
+    a: `${state.sosAgency} exige: ${cadenceEs}. Fecha límite: ${dueDateEs}. Incumplir el plazo activa: ${latePenaltyEs}.`,
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Calculadora ES', item: `${SITE.url}/es/` },
+      { '@type': 'ListItem', position: 2, name: '51 Estados', item: `${SITE.url}/es/estados/` },
+      { '@type': 'ListItem', position: 3, name: `LLC en ${esName}`, item: `${SITE.url}/es/estado/${state.slug}/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  lang="es"
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/es/estado/${state.slug}/`}
+  hreflangLinks={buildHreflang(`/state/${state.slug}/`, `/es/estado/${state.slug}/`)}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: `Simular ${esShort} en Calculadora`, desc: 'Compara 1–5 años, residencia y Foreign Qualification en vivo.', href: calcDeepHref, label: 'Calculadora →' },
+    { title: 'Ranking de los 51 Estados', desc: 'Compara los 50 estados + D.C. por costo a 5 años y privacidad.', href: '/es/estados/', label: '51 Estados →' },
+    { title: 'Guía LLC No Residentes', desc: 'Wyoming vs Nuevo México vs Delaware, EIN sin SSN y Formulario 5472.', href: '/es/llc-no-residentes/', label: 'No Residentes →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero Section -->
+    <section data-track-sec="es-state-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-6 sm:pt-12">
+      <nav aria-label="Migas de pan" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/es/" class="hover:underline" style="color:var(--gold)">Calculadora ES</a>
+        <span>/</span>
+        <a href="/es/estados/" class="hover:underline" style="color:var(--gold)">51 Estados</a>
+        <span>/</span>
+        <span>{esName} ({code})</span>
+      </nav>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-8 border-b" style="border-color:var(--gold-hairline)">
+        <div class="lg:col-span-8 space-y-4">
+          <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">
+            <span>Auditoría {DATA_AUDIT_DATE}</span>
+            <span style="color:var(--gold-hairline-strong)">•</span>
+            <span>Puesto #{nationalRank} de 51</span>
+            <span style="color:var(--gold-hairline-strong)">•</span>
+            <span>{state.sosAgency}</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Tarifas LLC en {esName} 2026: Costo Real a 5 Años
+          </h1>
+
+          <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-secondary)">
+            {stateIntroEs}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href={calcDeepHref} class="champagne-cta champagne-cta--primary px-4 py-2.5 text-xs sm:text-sm">
+              Abrir en Calculadora 5 Años →
+            </a>
+            <a
+              href={partnerHref}
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="champagne-cta px-4 py-2.5 text-xs sm:text-sm"
+            >
+              {recommendedPartner.cta}
+            </a>
+          </div>
+          <p class="text-[11px] font-mono" style="color:var(--ink-muted)">
+            Enlace patrocinado ({recommendedPartner.name}): podemos recibir una comisión de referido sin costo extra para ti. Las tarifas oficiales son idénticas al tramitar directo en {state.sosAgency}.
+          </p>
+        </div>
+
+        <!-- 4-KPI Snapshot -->
+        <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Efectivo Año 1</div>
+            <div class="font-mono text-2xl font-bold mt-1" style="color:var(--ink-primary)">{fmtUsd(domSelfRA.year1Cash)}</div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">Estatal (Auto-AR)</div>
+          </div>
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Estatal 5 Años</div>
+            <div class="font-mono text-2xl font-bold mt-1" style={`color:${domSelfRA.total <= 350 ? 'var(--jade)' : domSelfRA.total >= 1000 ? 'var(--amber)' : 'var(--gold)'}`}>
+              {fmtUsd(domSelfRA.total)}
+            </div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">Puesto #{nationalRank} / 51</div>
+          </div>
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">No Residente 5 Años</div>
+            <div class="font-mono text-2xl font-bold mt-1" style="color:var(--gold)">{fmtUsd(nonUsWithRA.total)}</div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">Incluye AR ${RA_ANNUAL_FEE}/año</div>
+          </div>
+          <div class="rounded-xl p-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Foreign Qual</div>
+            <div class="font-mono text-2xl font-bold mt-1" style={`color:${state.foreignQual >= 250 ? 'var(--amber)' : 'var(--ink-primary)'}`}>
+              {fmtUsd(state.foreignQual)}
+            </div>
+            <div class="text-[11px] mt-1" style="color:var(--ink-muted)">Privacidad {state.privacy}/5</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Inline Interactive Spanish 5-Year Mini-Simulator -->
+    <section data-track-sec="es-state-sim" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div
+        id="es-state-mini-sim"
+        class="rounded-2xl p-5 sm:p-6 space-y-5"
+        style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+        data-sim-boot={simBootPayload}
+      >
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3 border-b" style="border-color:var(--gold-hairline-subtle)">
+          <div>
+            <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">
+              Simulador Instantáneo a 5 Años · {esName}
+            </div>
+            <h2 class="text-xl sm:text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              Calcula Tu LLC en {esName}: Residente Local vs. No Residente
+            </h2>
+          </div>
+          <span id="es-sim-badge" class="font-mono text-[11px] px-2.5 py-1 rounded-full self-start sm:self-auto" style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)">
+            {isFormationHub ? 'No Residente · Sin Nexo Local' : `Residente en ${esShort} · Óptimo`}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div class="lg:col-span-7 space-y-4">
+            <!-- Mode -->
+            <div class="space-y-1.5">
+              <div class="font-mono text-[10.5px] uppercase tracking-wider" style="color:var(--ink-muted)">Perfil del Fundador</div>
+              <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Perfil de residencia para la LLC">
+                <label class={`sim-choice ${!isFormationHub ? 'is-active' : ''}`}>
+                  <input type="radio" name="es_sim_mode" value="dom" checked={!isFormationHub} class="sr-only" />
+                  <span>Residente en {esShort}</span>
+                </label>
+                <label class={`sim-choice ${isFormationHub ? 'is-active' : ''}`}>
+                  <input type="radio" name="es_sim_mode" value="intl" checked={isFormationHub} class="sr-only" />
+                  <span>No residente (LatAm / España)</span>
+                </label>
+                {!isFormationHub && (
+                  <label class="sim-choice">
+                    <input type="radio" name="es_sim_mode" value="wy_trap" class="sr-only" />
+                    <span>Trampa: LLC en WY viviendo en {code}</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- RA Toggle -->
+              <div class="space-y-1.5">
+                <div class="font-mono text-[10.5px] uppercase tracking-wider" style="color:var(--ink-muted)">Agente Registrado</div>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)" role="radiogroup" aria-label="Opción de Agente Registrado">
+                  <label class={`sim-seg ${!isFormationHub ? 'is-active' : ''}`}>
+                    <input type="radio" name="es_sim_ra" value="0" checked={!isFormationHub} class="sr-only" />
+                    <span>Auto-AR $0/año</span>
+                  </label>
+                  <label class={`sim-seg ${isFormationHub ? 'is-active' : ''}`}>
+                    <input type="radio" name="es_sim_ra" value="1" checked={isFormationHub} class="sr-only" />
+                    <span>Comercial ${RA_ANNUAL_FEE}/año</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Revenue -->
+              <div class="space-y-1.5">
+                <label for="es-sim-rev" class="block font-mono text-[10.5px] uppercase tracking-wider" style="color:var(--ink-muted)">
+                  Ingresos Anuales Estimados
+                </label>
+                <select
+                  id="es-sim-rev"
+                  name="es_sim_revenue"
+                  class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-mono outline-none cursor-pointer"
+                  style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--ink-primary)"
+                >
+                  <option value="100000" selected>$100,000 USD / año</option>
+                  <option value="250000">$250,000 USD / año</option>
+                  <option value="500000">$500,000 USD / año</option>
+                  <option value="1000000">$1,000,000 USD / año</option>
+                  <option value="5000000">$5,000,000 USD / año</option>
+                </select>
+              </div>
+            </div>
+
+            <p id="es-sim-note" class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              {isFormationHub
+                ? `Los fundadores no residentes en Latinoamérica o España pagan $0 de Foreign Qualification, pero por ley requieren un Agente Registrado comercial en EE. UU. ($${RA_ANNUAL_FEE}/año = $${RA_ANNUAL_FEE * 5} en 5 años).`
+                : `Constituir directamente en ${esName} como residente evita trámites de Foreign Qualification (${fmtUsd(state.foreignQual)} USD) y evita duplicar calendarios anuales.`}
+            </p>
+          </div>
+
+          <div class="lg:col-span-5 rounded-xl p-4 space-y-4" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Total 5 Años (USD)</div>
+                <div id="es-sim-total" class="font-mono text-2xl sm:text-3xl font-bold mt-0.5 tabular-nums" style="color:var(--jade)">
+                  {fmtUsd(simInit.total)}
+                </div>
+              </div>
+              <div>
+                <div id="es-sim-delta-lbl" class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">
+                  {isFormationHub ? 'Foreign Qualification' : 'Ahorro vs Trampa WY'}
+                </div>
+                <div id="es-sim-delta" class="font-mono text-lg sm:text-xl font-bold mt-1 tabular-nums" style="color:var(--jade)">
+                  {isFormationHub ? '$0' : `-${fmtUsd(calculateStructure('WY', code, 100000, 5, false).total - simInit.total)}`}
+                </div>
+                <div id="es-sim-delta-sub" class="text-[10.5px]" style="color:var(--ink-muted)">
+                  {isFormationHub ? 'Incluye AR obligatorio 5 años' : 'Sin doble registro estatal'}
+                </div>
+              </div>
+              <div class="pt-2 border-t" style="border-color:var(--gold-hairline-subtle)">
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Efectivo Año 1</div>
+                <div id="es-sim-y1" class="font-mono text-base font-semibold mt-0.5 tabular-nums" style="color:var(--ink-primary)">
+                  {fmtUsd(simInit.year1Cash)}
+                </div>
+              </div>
+              <div class="pt-2 border-t" style="border-color:var(--gold-hairline-subtle)">
+                <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Costo Recurrente</div>
+                <div id="es-sim-burn" class="font-mono text-base font-semibold mt-0.5 tabular-nums" style="color:var(--ink-primary)">
+                  {fmtUsd(simInit.annualBurn)}/año
+                </div>
+              </div>
+            </div>
+
+            <a
+              id="es-sim-deep-link"
+              href={calcDeepHref}
+              class="champagne-cta champagne-cta--primary w-full py-2.5 text-xs sm:text-sm"
+            >
+              Abrir este escenario en la Calculadora →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2026 Statutory Fee Breakdown Table -->
+    <section data-track-sec="es-state-table" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color:var(--gold-hairline-subtle)">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Desglose Estatutario Oficial de {esName} (2026)
+          </h2>
+          <span class="font-mono text-[11px]" style="color:var(--jade)">
+            Verificado {DATA_AUDIT_DATE} · Cifras en USD
+          </span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[580px] text-left border-collapse text-sm">
+            <tbody class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+              <tr>
+                <th class="py-3.5 px-5 font-mono text-xs uppercase tracking-wider w-64" style="color:var(--gold)">Tarifa estatal de registro</th>
+                <td class="py-3.5 px-5 font-mono font-bold" style="color:var(--ink-primary)">{fmtUsd(state.filing)} USD</td>
+                <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">Pago único inicial al presentar Articles / Certificate of Organization</td>
+              </tr>
+              <tr>
+                <th class="py-3.5 px-5 font-mono text-xs uppercase tracking-wider" style="color:var(--gold)">Informe anual / bienal</th>
+                <td class="py-3.5 px-5 font-mono font-bold" style="color:var(--ink-primary)">{fmtUsd(state.annual)} USD/año</td>
+                <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">{cadenceEs} · Vence: {dueDateEs}</td>
+              </tr>
+              <tr>
+                <th class="py-3.5 px-5 font-mono text-xs uppercase tracking-wider" style="color:var(--gold)">Impuesto mínimo de franquicia</th>
+                <td class="py-3.5 px-5 font-mono font-bold" style={`color:${state.minTax > 0 ? 'var(--amber)' : 'var(--jade)'}`}>
+                  {state.minTax > 0 ? `${fmtUsd(state.minTax)} USD/año` : '$0 USD/año'}
+                </td>
+                <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">Impuesto mínimo anual obligatorio sobre la entidad (renta estatal: {incomeTaxEs})</td>
+              </tr>
+              <tr>
+                <th class="py-3.5 px-5 font-mono text-xs uppercase tracking-wider" style="color:var(--gold)">Publicación obligatoria</th>
+                <td class="py-3.5 px-5 font-mono font-bold" style={`color:${state.pubFee > 0 ? 'var(--amber)' : 'var(--jade)'}`}>
+                  {state.pubFee > 0 ? `~${fmtUsd(state.pubFee)} USD` : '$0 USD (No requerida)'}
+                </td>
+                <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">
+                  {state.pubFee > 0 ? 'Requisito legal de publicación en periódicos del condado tras la constitución' : 'No exige publicar avisos de constitución en periódicos locales'}
+                </td>
+              </tr>
+              <tr>
+                <th class="py-3.5 px-5 font-mono text-xs uppercase tracking-wider" style="color:var(--gold)">Foreign Qualification</th>
+                <td class="py-3.5 px-5 font-mono font-bold" style={`color:${state.foreignQual >= 250 ? 'var(--amber)' : 'var(--ink-primary)'}`}>
+                  {fmtUsd(state.foreignQual)} USD
+                </td>
+                <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">Cuota estatal para registrar una LLC constituida en otro estado que opera en {esName}</td>
+              </tr>
+              <tr>
+                <th class="py-3.5 px-5 font-mono text-xs uppercase tracking-wider" style="color:var(--gold)">Multa por mora / riesgo</th>
+                <td class="py-3.5 px-5 text-xs font-semibold" style="color:var(--amber)">{latePenaltyEs}</td>
+                <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">Privacidad de socios: {state.privacy}/5 · Protección patrimonial: {state.protection}/5</td>
+              </tr>
+              <tr>
+                <th class="py-3.5 px-5 font-mono text-xs uppercase tracking-wider" style="color:var(--gold)">Agencia oficial</th>
+                <td class="py-3.5 px-5 text-xs font-semibold" style="color:var(--ink-primary)">{state.sosAgency}</td>
+                <td class="py-3.5 px-5 text-xs">
+                  <a href={officialSource.url} target="_blank" rel="noopener nofollow" class="font-mono font-semibold hover:underline" style="color:var(--gold-bright)">
+                    {officialSource.label} ↗
+                  </a>
+                  <div class="text-[11px] mt-0.5" style="color:var(--ink-muted)">Marco legal: {officialSource.statute}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Year-by-Year 1-5 Schedule -->
+    <section data-track-sec="es-state-yearly" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color:var(--gold-hairline-subtle)">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Flujo de Caja Año por Año en {esName} (Años 1 al 5)
+          </h2>
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">Modelado a $150,000 USD de ingresos anuales</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[600px] text-left border-collapse text-sm">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase border-b" style="background:var(--gold-glow);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3 px-5">Período</th>
+                <th class="py-3 px-4 text-right">Doméstica (Auto-AR)</th>
+                <th class="py-3 px-4 text-right">Con AR (${RA_ANNUAL_FEE}/año)</th>
+                <th class="py-3 px-5 text-right">
+                  {isFormationHub ? 'No Residente (Con AR)' : `Trampa WY en ${code}`}
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y font-mono" style="border-color:var(--gold-hairline-subtle)">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <tr>
+                  <td class="py-3 px-5 font-sans font-medium" style="color:var(--ink-primary)">
+                    Año {i + 1} {i === 0 ? '(Constitución)' : '(Renovación / Impuesto Mín.)'}
+                  </td>
+                  <td class="py-3 px-4 text-right" style="color:var(--jade)">{fmtUsd(domSelfRA.yearly[i])}</td>
+                  <td class="py-3 px-4 text-right" style="color:var(--gold)">{fmtUsd(domWithRA.yearly[i])}</td>
+                  <td class="py-3 px-5 text-right" style={`color:${isFormationHub ? 'var(--gold-bright)' : 'var(--amber)'}`}>
+                    {fmtUsd(isFormationHub ? nonUsWithRA.yearly[i] : wyTrap.yearly[i])}
+                  </td>
+                </tr>
+              ))}
+              <tr style="background:var(--gold-glow)">
+                <td class="py-3.5 px-5 font-sans font-bold" style="color:var(--ink-primary)">Total Acumulado (5 Años)</td>
+                <td class="py-3.5 px-4 text-right font-bold" style="color:var(--jade)">{fmtUsd(domSelfRA.total)}</td>
+                <td class="py-3.5 px-4 text-right font-bold" style="color:var(--gold)">{fmtUsd(domWithRA.total)}</td>
+                <td class="py-3.5 px-5 text-right font-bold" style={`color:${isFormationHub ? 'var(--gold-bright)' : 'var(--amber)'}`}>
+                  {fmtUsd(isFormationHub ? nonUsWithRA.total : wyTrap.total)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Decisive "Quién debe evitar [Estado]" + Partner CTA -->
+    <section data-track-sec="es-state-skip" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 rounded-2xl p-5 sm:p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">Veredicto Directo · Sin Rodeos</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Quién Debe Evitar Formar Su LLC en {esName}
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-primary)">
+          {whoShouldSkipEs}
+        </p>
+      </div>
+
+      <div class="lg:col-span-5 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4" style="background:var(--gold-glow);border:1px solid var(--gold-hairline-strong)">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded" style="background:var(--bg-recess);color:var(--gold);border:1px solid var(--gold-hairline)">
+              {recommendedPartner.badge}
+            </span>
+            <span class="font-mono text-[11px]" style="color:var(--ink-secondary)">{recommendedPartner.priceHint}</span>
+          </div>
+          <h2 class="text-xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Proveedor Recomendado para {esShort}: {recommendedPartner.name}
+          </h2>
+          <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+            {recommendedPartner.desc}
+          </p>
+        </div>
+        <div class="space-y-2">
+          <a
+            href={partnerHref}
+            rel="sponsored nofollow noopener"
+            target="_blank"
+            class="champagne-cta champagne-cta--primary w-full py-3 text-sm"
+          >
+            {recommendedPartner.cta}
+          </a>
+          <p class="text-[11px] leading-snug" style="color:var(--ink-muted)">
+            Divulgación FTC: Enlace patrocinado sin costo adicional para ti. Las tarifas de {state.sosAgency} son idénticas al presentar directo.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 State-Specific Spanish FAQs -->
+    <section data-track-sec="es-state-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-5 sm:p-7 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Preguntas Frecuentes sobre LLC en {esName} (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {faqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Internal Links to Top Hubs & Comparable States -->
+    <section data-track-sec="es-state-related" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-6">
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Compara {esName} con los Estados Más Populares
+          </h2>
+          <a href="/es/llc-no-residentes/" class="font-mono text-xs hover:underline" style="color:var(--gold)">Guía No Residentes →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {topHubLinks.map((hub) => (
+            <a
+              href={`/es/estado/${hub.slug}/`}
+              class="state-card-link rounded-xl p-4 transition space-y-1 no-underline"
+              style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+            >
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-sm" style="color:var(--ink-primary)">LLC en {hub.esName}</span>
+                <span class="font-mono text-xs font-bold" style="color:var(--gold)">{fmtUsd(hub.fiveYr)}</span>
+              </div>
+              <div class="text-xs" style="color:var(--ink-muted)">No residente 5 años: {fmtUsd(hub.intlFiveYr)}</div>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Estados con Costo Similar a 5 Años
+          </h2>
+          <a href="/es/estados/" class="font-mono text-xs hover:underline" style="color:var(--gold)">Ver los 51 estados →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {peerCandidates.map((p) => (
+            <a
+              href={`/es/estado/${p.state.slug}/`}
+              class="state-card-link rounded-xl p-4 transition space-y-1 no-underline"
+              style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+            >
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-sm" style="color:var(--ink-primary)">{getEsStateName(p.state.code)}</span>
+                <span class="font-mono text-xs font-bold" style="color:var(--gold)">{fmtUsd(p.fiveYearTotal)}</span>
+              </div>
+              <div class="text-xs" style="color:var(--ink-muted)">Año 1 {fmtUsd(p.year1Cash)} · {getEsCadence(p.state)}</div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <style>
+    .state-card-link:hover {
+      border-color: var(--gold-hairline-strong) !important;
+      background: var(--bg-velvet-hover) !important;
+    }
+    .sim-choice {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--bg-recess);
+      color: var(--ink-primary);
+      border: 1px solid var(--gold-hairline);
+      transition: all 0.18s ease;
+    }
+    .sim-choice:hover {
+      border-color: var(--gold-hairline-strong);
+      background: var(--gold-glow);
+    }
+    .sim-choice.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+      border-color: var(--gold);
+    }
+    .sim-seg {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--ink-secondary);
+      background: transparent;
+      text-align: center;
+      transition: all 0.18s ease;
+    }
+    .sim-seg:hover {
+      color: var(--ink-primary);
+    }
+    .sim-seg.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+    }
+    :global(html[data-theme="light"]) .sim-choice.is-active,
+    :global(html[data-theme="light"]) .sim-seg.is-active {
+      color: #FFFFFF;
+    }
+  </style>
+
+  <script is:inline>
+    (function () {
+      var root = document.getElementById('es-state-mini-sim');
+      if (!root) return;
+      var boot = {};
+      try { boot = JSON.parse(root.getAttribute('data-sim-boot') || '{}'); } catch (e) { return; }
+      if (!boot.states || !boot.code) return;
+
+      var modeInputs = Array.prototype.slice.call(root.querySelectorAll('input[name="es_sim_mode"]'));
+      var raInputs = Array.prototype.slice.call(root.querySelectorAll('input[name="es_sim_ra"]'));
+      var revSelect = document.getElementById('es-sim-rev');
+      var elTotal = document.getElementById('es-sim-total');
+      var elY1 = document.getElementById('es-sim-y1');
+      var elBurn = document.getElementById('es-sim-burn');
+      var elDelta = document.getElementById('es-sim-delta');
+      var elDeltaLbl = document.getElementById('es-sim-delta-lbl');
+      var elDeltaSub = document.getElementById('es-sim-delta-sub');
+      var elBadge = document.getElementById('es-sim-badge');
+      var elNote = document.getElementById('es-sim-note');
+      var deepLink = document.getElementById('es-sim-deep-link');
+      var raFee = boot.raFee || 125;
+
+      function fmt(n) {
+        var r = Math.round(Number(n) || 0);
+        return (r < 0 ? '-$' : '$') + Math.abs(r).toLocaleString('en-US');
+      }
+
+      function getSurcharge(stCode, rev) {
+        if (stCode === 'CA') {
+          if (rev >= 5000000) return 11790;
+          if (rev >= 1000000) return 6000;
+          if (rev >= 500000) return 2500;
+          if (rev >= 250000) return 900;
+          return 0;
+        }
+        if (stCode === 'NY') {
+          if (rev >= 1000000) return 1500;
+          if (rev >= 500000) return 500;
+          if (rev >= 250000) return 175;
+          if (rev >= 100000) return 50;
+          return 25;
+        }
+        return 0;
+      }
+
+      function calc5(fCode, hCode, rev, useRA) {
+        var f = boot.states[fCode];
+        var h = hCode === 'INTL' ? null : boot.states[hCode];
+        var isTrap = hCode !== 'INTL' && fCode !== hCode;
+        var fRev = !isTrap && hCode !== 'INTL' ? getSurcharge(fCode, rev) : 0;
+        var fReqRA = useRA || isTrap || hCode === 'INTL';
+        var fTotal = f.filing + (f.pubFee || 0) + f.annual * 4 + f.minTax * 5 + fRev * 5 + (fReqRA ? raFee * 5 : 0);
+
+        var hTotal = 0;
+        var hRev = 0;
+        if (isTrap && h) {
+          hRev = getSurcharge(hCode, rev);
+          hTotal = h.foreignQual + (h.pubFee || 0) + h.annual * 4 + h.minTax * 5 + hRev * 5 + (useRA ? raFee * 5 : 0);
+        }
+
+        var y1 = f.filing + (f.pubFee || 0) + f.minTax + fRev + (fReqRA ? raFee : 0);
+        var burn = f.annual + f.minTax + fRev + (fReqRA ? raFee : 0);
+        if (isTrap && h) {
+          y1 += h.foreignQual + (h.pubFee || 0) + h.minTax + hRev + (useRA ? raFee : 0);
+          burn += h.annual + h.minTax + hRev + (useRA ? raFee : 0);
+        }
+        return { total: Math.round(fTotal + hTotal), y1: Math.round(y1), burn: Math.round(burn), isTrap: isTrap };
+      }
+
+      function render() {
+        var mode = 'dom';
+        modeInputs.forEach(function (inp) {
+          if (inp.checked) mode = inp.value;
+          if (inp.parentElement) inp.parentElement.classList.toggle('is-active', inp.checked);
+        });
+        var useRA = false;
+        raInputs.forEach(function (inp) {
+          if (inp.checked) useRA = inp.value === '1';
+          if (inp.parentElement) inp.parentElement.classList.toggle('is-active', inp.checked);
+        });
+        var rev = Number(revSelect ? revSelect.value : 100000) || 100000;
+        var c = boot.code;
+        var st = boot.states[c];
+        var fCode = mode === 'wy_trap' ? 'WY' : c;
+        var hCode = mode === 'intl' ? 'INTL' : c;
+
+        var res = calc5(fCode, hCode, rev, useRA);
+        var domBase = calc5(c, c, rev, useRA);
+
+        if (elTotal) {
+          elTotal.textContent = fmt(res.total);
+          elTotal.style.color = res.isTrap ? 'var(--amber)' : 'var(--jade)';
+        }
+        if (elY1) elY1.textContent = fmt(res.y1);
+        if (elBurn) elBurn.textContent = fmt(res.burn) + '/año';
+
+        if (elBadge) {
+          if (res.isTrap) {
+            elBadge.textContent = 'Trampa Foreign · WY + ' + c;
+            elBadge.style.background = 'var(--amber-bg)';
+            elBadge.style.color = 'var(--amber)';
+            elBadge.style.borderColor = 'var(--amber-border)';
+          } else if (mode === 'intl') {
+            elBadge.textContent = 'No Residente · Sin Nexo Local';
+            elBadge.style.background = 'var(--jade-bg)';
+            elBadge.style.color = 'var(--jade)';
+            elBadge.style.borderColor = 'var(--jade-border)';
+          } else {
+            elBadge.textContent = 'Residente en ' + st.short + ' · Óptimo';
+            elBadge.style.background = 'var(--jade-bg)';
+            elBadge.style.color = 'var(--jade)';
+            elBadge.style.borderColor = 'var(--jade-border)';
+          }
+        }
+
+        if (elDelta && elDeltaLbl && elDeltaSub) {
+          if (res.isTrap) {
+            var waste = res.total - domBase.total;
+            elDeltaLbl.textContent = 'Sobrecosto vs Doméstica';
+            elDelta.textContent = '+' + fmt(waste);
+            elDelta.style.color = 'var(--amber)';
+            elDeltaSub.textContent = 'Desperdicio por doble registro';
+          } else if (mode === 'intl') {
+            elDeltaLbl.textContent = 'Foreign Qualification';
+            elDelta.textContent = '$0';
+            elDelta.style.color = 'var(--jade)';
+            elDeltaSub.textContent = 'Incluye AR obligatorio ($' + (raFee * 5) + '/5 años)';
+          } else {
+            var trapBase = calc5('WY', c, rev, useRA);
+            var saved = trapBase.total - res.total;
+            elDeltaLbl.textContent = boot.isFormationHub ? 'Agente Registrado' : 'Ahorro vs Trampa WY';
+            elDelta.textContent = boot.isFormationHub ? (useRA ? fmt(raFee * 5) : '$0') : '-' + fmt(saved);
+            elDelta.style.color = 'var(--jade)';
+            elDeltaSub.textContent = boot.isFormationHub ? 'En 5 años de operación' : 'Sin cuotas duplicadas';
+          }
+        }
+
+        if (elNote) {
+          if (res.isTrap) {
+            elNote.textContent = 'Si vives en ' + st.short + ' y formas en Wyoming, pagas ' + fmt(st.foreignQual) + ' USD de Foreign Qualification + renovaciones y Agente Registrado en ambos estados.';
+          } else if (mode === 'intl') {
+            elNote.textContent = 'Como fundador no residente en Latinoamérica o España pagas $0 de Foreign Qualification, pero por ley debes mantener un Agente Registrado en EE. UU. ($' + raFee + '/año) y presentar el Formulario 5472 del IRS.';
+          } else {
+            elNote.textContent = 'Formar tu LLC directamente en ' + st.short + ' (' + (useRA ? 'con AR comercial de $' + raFee + '/año' : 'con Auto-AR $0/año') + ') evita la trampa de Foreign Qualification.';
+          }
+        }
+
+        if (deepLink) {
+          var qs = new URLSearchParams({ f: fCode, h: hCode, y: '5', rev: String(rev), ra: (useRA || mode === 'intl') ? '1' : '0' });
+          deepLink.setAttribute('href', '/es/?' + qs.toString());
+        }
+      }
+
+      modeInputs.forEach(function (inp) { inp.addEventListener('change', render); });
+      raInputs.forEach(function (inp) { inp.addEventListener('change', render); });
+      if (revSelect) revSelect.addEventListener('change', render);
+      render();
+    })();
+  </script>
+</BaseLayout>

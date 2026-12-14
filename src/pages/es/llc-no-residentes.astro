@@ -1,0 +1,348 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  STATES,
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  calculateStructure,
+  getOfficialSource,
+  fmtUsd,
+} from '../../data/states';
+import {
+  buildHreflang,
+  getEsStateName,
+  ES_PARTNERS,
+} from '../../lib/i18n-es';
+
+const nonUsCodes = ['NM', 'TX', 'WY', 'SD', 'FL', 'NV', 'DE'] as const;
+const nonUsRows = nonUsCodes.map((code) => ({
+  state: STATES[code],
+  esName: getEsStateName(code),
+  intl: calculateStructure(code, 'INTL', 150000, 5, true),
+  statOnly: calculateStructure(code, code, 150000, 5, false),
+  source: getOfficialSource(code),
+}));
+
+const nmIntl = nonUsRows.find((r) => r.state.code === 'NM')!.intl;
+const wyIntl = nonUsRows.find((r) => r.state.code === 'WY')!.intl;
+const deIntl = nonUsRows.find((r) => r.state.code === 'DE')!.intl;
+const nvIntl = nonUsRows.find((r) => r.state.code === 'NV')!.intl;
+const flIntl = nonUsRows.find((r) => r.state.code === 'FL')!.intl;
+const caWyTrap = calculateStructure('WY', 'CA', 150000, 5, true);
+
+const northwest = ES_PARTNERS.northwest;
+const stripeAtlas = ES_PARTNERS['stripe-atlas'];
+const mercury = ES_PARTNERS.mercury;
+const irsSource = getOfficialSource('INTL');
+
+const faqs = [
+  {
+    q: '¿Cuál es el mejor estado para abrir una LLC siendo extranjero (Latinoamérica o España) en 2026?',
+    a: `Wyoming (${fmtUsd(wyIntl.total)} USD en 5 años incluyendo el Agente Registrado obligatorio de $${RA_ANNUAL_FEE}/año) es la opción líder para agencias, freelancers, SaaS y e-commerce remoto por su anonimato 5/5, 0% impuesto estatal y protección estatutaria de charging order para un solo miembro. Nuevo México (${fmtUsd(nmIntl.total)} USD en 5 años con AR) gana estrictamente en menor desembolso y $0 en informes anuales. Delaware subió a ${fmtUsd(deIntl.total)} USD en 5 años como LLC tras la ley HB 400 ($400/año) y debe reservarse para Delaware C-Corp con inversionistas VC.`,
+  },
+  {
+    q: '¿Puedo sacar el EIN del IRS y abrir cuenta en Mercury o Relay sin SSN ni ITIN?',
+    a: 'Sí. Un fundador extranjero no necesita SSN, ITIN ni visa estadounidense para constituir una LLC ni para tramitar su EIN (Employer Identification Number). El EIN se solicita enviando el Formulario SS-4 por fax al IRS (plazo habitual de 1 a 3 semanas). Con los Articles of Organization sellados, la carta CP-575 o 147C del IRS, tu pasaporte vigente y tu Operating Agreement firmado, puedes aplicar en línea a cuentas bancarias en dólares como Mercury o Relay y activar Stripe.',
+  },
+  {
+    q: '¿Qué pasa si mi LLC no facturó nada? ¿Igual debo presentar el Formulario 5472 del IRS?',
+    a: 'Sí. Bajo IRC §6038A, toda LLC de un solo miembro con 25% o más de propiedad extranjera (disregarded entity) debe presentar el Pro Forma Form 1120 + Formulario 5472 antes del 15 de abril cada año siempre que haya existido cualquier transacción reportable entre tú y la LLC — lo que incluye simplemente haber pagado los $50 o $100 de constitución desde tu cuenta personal. No presentarlo o entregarlo tarde dispara una multa automática de $25,000 USD por año.',
+  },
+  {
+    q: '¿Por qué los fundadores no residentes no pagan Foreign Qualification?',
+    a: 'La Foreign Qualification solo aplica cuando una LLC tiene presencia física (nexo) dentro de otro estado de EE. UU.: vivir allí, rentar oficina, contratar empleados W-2 locales o mantener inventario propio. Al operar 100% remoto desde México, Colombia, Argentina, Chile, Perú o España sin presencia física en EE. UU., solo te registras en un estado (Wyoming o Nuevo México) y evitas duplicar trámites.',
+  },
+];
+
+const pageTitle = 'Abrir una LLC en EE. UU. siendo No Residente 2026 (LatAm y España)';
+const pageDesc =
+  `Guía 2026 para fundadores no residentes: Wyoming (${fmtUsd(wyIntl.total)}), Nuevo México (${fmtUsd(nmIntl.total)}) vs Delaware (${fmtUsd(deIntl.total)}) en 5 años, EIN sin SSN, Form 5472 ($25,000) y banca Mercury.`;
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Calculadora ES', item: `${SITE.url}/es/` },
+      { '@type': 'ListItem', position: 2, name: 'LLC para No Residentes', item: `${SITE.url}/es/llc-no-residentes/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  lang="es"
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/es/llc-no-residentes/`}
+  hreflangLinks={buildHreflang('/non-us-founder-llc/', '/es/llc-no-residentes/')}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: 'Calculadora LLC 5 Años (ES)', desc: 'Pre-cargada para No Residente en Wyoming con desglose en USD.', href: '/es/?f=WY&h=INTL&y=5&ra=1', label: 'Calculadora →' },
+    { title: 'Ranking de los 51 Estados', desc: 'Filtra todos los estados por costo a 5 años, privacidad y $0 informes.', href: '/es/estados/', label: '51 Estados →' },
+    { title: 'Auditoría LLC en Wyoming', desc: 'Desglose completo de tarifas, vencimientos y marco legal de Wyoming.', href: '/es/estado/wyoming/', label: 'Wyoming →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero + Front-Loaded Verdict -->
+    <section data-track-sec="es-nonus-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-8 sm:pt-12">
+      <nav aria-label="Migas de pan" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/es/" class="hover:underline" style="color:var(--gold)">Calculadora ES</a>
+        <span>/</span>
+        <span>LLC para No Residentes (2026)</span>
+      </nav>
+
+      <div class="space-y-5 pb-8 border-b" style="border-color:var(--gold-hairline)">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">
+          <span>Auditoría {DATA_AUDIT_DATE} · Latinoamérica y España</span>
+          <span style="color:var(--gold-hairline-strong)">•</span>
+          <span>Sin SSN · Incluye AR obligatorio (${RA_ANNUAL_FEE}/año)</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Cómo Abrir una LLC en EE. UU. siendo No Residente (2026): Costo Real a 5 Años
+        </h1>
+
+        <div class="rounded-2xl p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+          <div class="lg:col-span-8 space-y-2">
+            <div class="font-mono text-[11px] uppercase tracking-[0.14em] font-bold" style="color:var(--jade)">
+              Veredicto 2026: Nuevo México ({fmtUsd(nmIntl.total)}) Mínimo Costo · Wyoming ({fmtUsd(wyIntl.total)}) Ganador General · Delaware ({fmtUsd(deIntl.total)}) Solo VC
+            </div>
+            <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-primary)">
+              Si operas de forma remota desde México, Colombia, Argentina, Chile, Perú, España o cualquier país fuera de EE. UU. sin oficina física ni empleados W-2 en territorio estadounidense, pagas <strong>$0 USD de Foreign Qualification</strong>. Incluyendo el Agente Registrado comercial obligatorio ($125 USD/año = $625 en 5 años), tu costo total real a 5 años es de <strong>{fmtUsd(nmIntl.total)} USD en Nuevo México</strong>, <strong>{fmtUsd(wyIntl.total)} USD en Wyoming</strong> o <strong>{fmtUsd(deIntl.total)} USD en Delaware</strong> (tras el alza HB 400 a $400/año). Elige <strong>Wyoming</strong> por defecto para SaaS, agencias y servicios digitales, <strong>Nuevo México</strong> si buscas cero informes anuales, y reserva <strong>Delaware exclusivamente como C-Corp</strong> si vas a levantar inversión VC.
+            </p>
+          </div>
+
+          <div class="lg:col-span-4 space-y-2.5">
+            <a
+              href="/api/go?p=northwest&pos=es_nonus"
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="champagne-cta champagne-cta--primary w-full"
+              style="padding:12px 16px;font-size:13px;border-radius:12px"
+            >
+              Abrir LLC WY / NM con Northwest →
+            </a>
+            <a
+              href="/es/?f=WY&h=INTL&y=5&ra=1"
+              class="w-full inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition no-underline"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+            >
+              Simular en Calculadora 5 Años →
+            </a>
+            <p class="text-[10.5px] leading-snug" style="color:var(--ink-muted)">
+              Enlace patrocinado ({northwest.priceHint}). Sin costo extra para ti.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7-State Non-US Decision Matrix -->
+    <section data-track-sec="es-nonus-matrix" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color:var(--gold-hairline)">
+          <div>
+            <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Flujo Total a 5 Años (Incluye AR Obligatorio de ${RA_ANNUAL_FEE}/año)</div>
+            <h2 class="text-xl sm:text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              Comparativa 2026: Wyoming vs. Nuevo México vs. Delaware y Florida
+            </h2>
+          </div>
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">Cifras en USD · $0 Foreign Qualification</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[760px] text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase border-b" style="background:var(--bg-recess);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3.5 px-5">Estado</th>
+                <th class="py-3.5 px-3 text-right">Año 1 (con AR)</th>
+                <th class="py-3.5 px-3 text-right">Recurrente (Años 2–5)</th>
+                <th class="py-3.5 px-3 text-right">Total 5 Años</th>
+                <th class="py-3.5 px-3 text-center">Privacidad / Escudo</th>
+                <th class="py-3.5 px-5">Veredicto No Residente 2026</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+              {nonUsRows.map((row) => (
+                <tr>
+                  <td class="py-3.5 px-5 font-semibold">
+                    <a href={`/es/estado/${row.state.slug}/`} class="hover:underline" style="color:var(--ink-primary)">
+                      {row.esName} ({row.state.code})
+                    </a>
+                  </td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-secondary)">{fmtUsd(row.intl.year1Cash)}</td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-secondary)">{fmtUsd(row.intl.annualBurn)}/año</td>
+                  <td class="py-3.5 px-3 text-right font-mono font-bold" style={`color:${row.intl.total <= 975 ? 'var(--jade)' : row.intl.total >= 2000 ? 'var(--amber)' : 'var(--gold)'}`}>
+                    {fmtUsd(row.intl.total)}
+                  </td>
+                  <td class="py-3.5 px-3 text-center font-mono text-xs" style="color:var(--ink-secondary)">
+                    {row.state.privacy}/5 · {row.state.protection}/5
+                  </td>
+                  <td class="py-3.5 px-5 text-xs" style="color:var(--ink-secondary)">
+                    {row.state.code === 'NM' && 'Menor desembolso ($50 único + $0/año en informes). Ideal para validar proyectos o múltiples LLC.'}
+                    {row.state.code === 'WY' && 'Ganador general: privacidad 5/5, 0% impuesto estatal y fuerte protección para un solo socio.'}
+                    {row.state.code === 'TX' && `$40 más barato que WY en 5 años, pero exige $300 iniciales y publica nombres en PIR.`}
+                    {row.state.code === 'SD' && 'Muy cerca de WY (+$10 en 5 años); gran marco para fideicomisos y protección patrimonial.'}
+                    {row.state.code === 'FL' && `Sunbiz publica nombres, cuesta ${fmtUsd(flIntl.total)}/5 años y multa $400 si pasas del 1 de mayo.`}
+                    {row.state.code === 'NV' && `Sobrecosto injustificado ($425 Año 1 + $350/año): quema ${fmtUsd(nvIntl.total - wyIntl.total)} extra vs WY.`}
+                    {row.state.code === 'DE' && `HB 400 ($400/año) quema ${fmtUsd(deIntl.total - wyIntl.total)} extra vs WY. Úsalo solo como C-Corp para VC.`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- EIN Without SSN + IRS Form 5472 ($25,000 Penalty) -->
+    <section data-track-sec="es-nonus-ein-5472" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 rounded-2xl p-6 space-y-3" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--jade)">Trámite 100% Remoto · Sin SSN ni Visa</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          EIN sin SSN, Banca en EE. UU. (Mercury / Relay) y Stripe
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          Mientras un residente en California que abre en Wyoming paga <strong>{fmtUsd(caWyTrap.total)} USD</strong> en 5 años por culpa de la Foreign Qualification, un fundador remoto en Latinoamérica o España mantiene su costo total de Wyoming en exactamente <strong>{fmtUsd(wyIntl.total)} USD</strong>. El flujo limpio paso a paso es:
+        </p>
+        <ul class="space-y-2 text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li><strong style="color:var(--ink-primary)">Constitución + Agente Registrado:</strong> Contrata un Agente Registrado con dirección comercial física (nunca un apartado postal / PO Box) y recibe tus Articles of Organization aprobados.</li>
+          <li><strong style="color:var(--ink-primary)">EIN ante el IRS sin SSN ni ITIN:</strong> Envía el Formulario SS-4 al IRS por fax (o vía tu proveedor de registro). Tiempo habitual de respuesta: 1 a 3 semanas hasta recibir la carta oficial CP-575 / 147C.</li>
+          <li><strong style="color:var(--ink-primary)">Cuenta Bancaria en Dólares:</strong> Con tu pasaporte, Articles, Operating Agreement firmado y carta de EIN, solicita cuenta empresarial en <strong>Mercury</strong> o <strong>Relay</strong> ($0/mes, transferencias ACH/wire y tarjetas virtuales) y conecta Stripe.</li>
+        </ul>
+      </div>
+
+      <div class="lg:col-span-6 rounded-2xl p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">Alerta Fiscal Crítica · IRC §6038A</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Formulario 5472 + Pro Forma 1120 del IRS (Multa de $25,000 USD)
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-primary)">
+          Mantener la LLC en Nuevo México ($0/año) o Wyoming ($60/año) es sencillo, pero el IRS no perdona descuidos federales. Toda LLC estadounidense de un solo dueño con 25% o más de capital extranjero debe presentar cada año el <strong>Pro Forma Form 1120 + IRS Form 5472</strong> antes del <strong>15 de abril</strong> — incluso si la empresa tuvo <strong>$0 de ingresos</strong>.
+        </p>
+        <ul class="space-y-2 text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li><strong style="color:var(--ink-primary)">Qué dispara la obligación:</strong> Cualquier flujo de dinero entre tú (socio extranjero) y tu LLC — incluyendo pagar la tasa de constitución o fondear tu cuenta bancaria desde tu tarjeta personal — es una transacción reportable.</li>
+          <li><strong style="color:var(--ink-primary)">Multa automática de $25,000 USD:</strong> Bajo Treas. Reg. §1.6038A-2, omitir, presentar incompleto o entregar tarde el Form 5472 activa una sanción automática de $25,000 USD por formulario y por año.</li>
+          <li><strong style="color:var(--ink-primary)">Fuente oficial del IRS:</strong> Consulta la norma directa en{' '}
+            <a href={irsSource.url} target="_blank" rel="noopener noreferrer" class="font-semibold underline" style="color:var(--gold)">
+              irs.gov/forms-pubs/about-form-5472 ↗
+            </a>.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Partner Stack for Non-US Founders -->
+    <section data-track-sec="es-nonus-partners" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 space-y-4">
+      <div class="space-y-1">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Stack Recomendado para Fundadores Hispanos 2026</div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Elige el Proveedor Exacto Según Tu Tipo de Empresa
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-2xl p-5 flex flex-col justify-between gap-4" style="background:var(--bg-velvet);border:1px solid var(--jade-border)">
+          <div class="space-y-2">
+            <span class="inline-block font-mono text-[10px] uppercase px-2 py-0.5 rounded" style="background:var(--jade-bg);color:var(--jade)">LLC Independiente (WY / NM)</span>
+            <h3 class="text-lg font-semibold" style="color:var(--ink-primary)">{northwest.name}</h3>
+            <div class="font-mono text-xs" style="color:var(--gold)">{northwest.priceHint}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              Ideal para fundadores de Latinoamérica o España que constituyen en Wyoming ({fmtUsd(wyIntl.total)}/5 años) o Nuevo México ({fmtUsd(nmIntl.total)}/5 años) con dirección comercial privada y renovación clara de $125/año.
+            </p>
+          </div>
+          <a href="/api/go?p=northwest&pos=es_nonus_llc" rel="sponsored nofollow noopener" target="_blank" class="champagne-cta champagne-cta--primary w-full" style="padding:11px 14px;font-size:12.5px;border-radius:10px">
+            {northwest.cta}
+          </a>
+        </div>
+
+        <div class="rounded-2xl p-5 flex flex-col justify-between gap-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="space-y-2">
+            <span class="inline-block font-mono text-[10px] uppercase px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold)">Startup con Capital VC (C-Corp)</span>
+            <h3 class="text-lg font-semibold" style="color:var(--ink-primary)">{stripeAtlas.name}</h3>
+            <div class="font-mono text-xs" style="color:var(--gold)">{stripeAtlas.priceHint}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              Si vas a aplicar a aceleradoras (Y Combinator, Techstars) o fondos VC de EE. UU., descarta la LLC y constituye directamente una Delaware C-Corp con EIN acelerado y documentos 83(b).
+            </p>
+          </div>
+          <a href="/api/go?p=stripe-atlas&pos=es_nonus_vc" rel="sponsored nofollow noopener" target="_blank" class="champagne-cta w-full" style="padding:11px 14px;font-size:12.5px;border-radius:10px">
+            {stripeAtlas.cta}
+          </a>
+        </div>
+
+        <div class="rounded-2xl p-5 flex flex-col justify-between gap-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+          <div class="space-y-2">
+            <span class="inline-block font-mono text-[10px] uppercase px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold)">Banca Empresarial USD</span>
+            <h3 class="text-lg font-semibold" style="color:var(--ink-primary)">{mercury.name}</h3>
+            <div class="font-mono text-xs" style="color:var(--gold)">{mercury.priceHint}</div>
+            <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              Una vez que llega tu carta de EIN del IRS, Mercury ofrece cuenta empresarial en USD sin cuota mensual, pagos ACH/wire internacionales y tarjetas virtuales para operar globalmente.
+            </p>
+          </div>
+          <a href="/api/go?p=mercury&pos=es_nonus_bank" rel="sponsored nofollow noopener" target="_blank" class="champagne-cta w-full" style="padding:11px 14px;font-size:12.5px;border-radius:10px">
+            {mercury.cta}
+          </a>
+        </div>
+      </div>
+
+      <p class="text-[11px]" style="color:var(--ink-muted)">
+        Divulgación FTC: Los enlaces anteriores usan <code>/api/go</code> con <code>rel="sponsored nofollow noopener"</code>. Podemos recibir una comisión de referido sin costo extra para ti.
+      </p>
+    </section>
+
+    <!-- Decisive "Cuándo NO abrir una LLC en EE. UU." -->
+    <section data-track-sec="es-nonus-skip" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">Veredicto Honesto · Cuándo NO Te Conviene</div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Cuándo NO Abrir una LLC en Estados Unidos
+        </h2>
+        <ul class="space-y-3 text-sm leading-relaxed" style="color:var(--ink-primary)">
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>Si vas a levantar capital de fondos VC estadounidenses:</strong> Los inversionistas institucionales y acuerdos SAFE estándar exigen una <strong>Delaware C-Corp</strong>, no una LLC transparente.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>Si tu país de residencia fiscal (especialmente España o ciertos países de la UE/LatAm) penaliza entidades híbridas o reglas CFC:</strong> En España, Hacienda puede cuestionar la transparencia fiscal o exigir dirección efectiva local; consulta a un asesor fiscal internacional antes de asumir "0% impuestos globales" (los impuestos personales siguen aplicándose donde resides fiscalmente).</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>Si no vas a presupuestar la presentación anual del Formulario 5472 ($250–$600 USD/año con contador):</strong> Una LLC sin ingresos no está exenta; saltarte el plazo del 15 de abril expone tu empresa a una multa de $25,000 USD del IRS.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+            <span><strong>Si vendes inventario físico almacenado en EE. UU. (Amazon FBA / 3PL) sin asesoría CPA:</strong> El inventario físico en bodegas estadounidenses puede generar nexo estatal de impuesto sobre ventas (sales tax) e ingresos conectados efectivamente a EE. UU. (ECI).</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- FAQs -->
+    <section data-track-sec="es-nonus-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14">
+      <div class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Preguntas Frecuentes: LLC en EE. UU. para Extranjeros (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {faqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

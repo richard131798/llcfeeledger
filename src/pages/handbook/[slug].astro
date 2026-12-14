@@ -1,0 +1,334 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LedgerEmailCapture from '../../components/LedgerEmailCapture.astro';
+import { SITE } from '../../config/site';
+import { getOfficialSource, STATES } from '../../data/states';
+import { AFFILIATE_PARTNERS } from '../../data/affiliates';
+import { HANDBOOK_PLAYBOOKS, type HandbookPlaybook } from '../../data/handbook';
+
+export function getStaticPaths() {
+  return HANDBOOK_PLAYBOOKS.map((playbook) => ({
+    params: { slug: playbook.slug },
+    props: { playbook },
+  }));
+}
+
+interface Props {
+  playbook: HandbookPlaybook;
+}
+
+const { playbook: p } = Astro.props;
+const canonicalUrl = `${SITE.url}/handbook/${p.slug}/`;
+const northwest = AFFILIATE_PARTNERS[0];
+const partnerHref = '/api/go?p=northwest&pos=handbook_bottom';
+
+// Context-matched official .gov statutory citations per playbook
+const playbookSourceCodes: Record<string, string[]> = {
+  'foreign-qualification-trap-explained': ['CA', 'TX', 'DE', 'WY', 'NY'],
+  'delaware-400-llc-tax-hb400-2026': ['DE', 'WY', 'NM', 'NV'],
+  'california-800-franchise-tax-and-gross-receipts': ['CA', 'WY', 'DE', 'NV'],
+  'new-york-llc-publication-requirement-albany-strategy': ['NY', 'DE', 'WY'],
+  'non-us-founder-wyoming-vs-delaware-vs-new-mexico': ['INTL', 'WY', 'NM', 'DE', 'TX'],
+  'cheapest-states-to-form-and-maintain-llc-5-year-ranking': ['NM', 'WY', 'TX', 'DE', 'CA', 'KY'],
+};
+
+const citedCodes = playbookSourceCodes[p.slug] || ['DE', 'CA', 'WY', 'NY', 'TX', 'INTL'];
+const citedSources = citedCodes.map((code) => ({
+  code,
+  name: STATES[code]?.name || code,
+  source: getOfficialSource(code),
+}));
+
+const otherPlaybooks = HANDBOOK_PLAYBOOKS.filter((item) => item.slug !== p.slug).slice(0, 3);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Handbook', item: `${SITE.url}/handbook/` },
+      { '@type': 'ListItem', position: 3, name: p.title, item: canonicalUrl },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: p.title,
+    description: p.metaDesc,
+    datePublished: '2026-04-01',
+    dateModified: '2026-04-15',
+    author: {
+      '@type': 'Organization',
+      name: SITE.name,
+      url: SITE.url,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: SITE.name,
+      url: SITE.url,
+    },
+    mainEntityOfPage: canonicalUrl,
+  },
+];
+---
+
+<BaseLayout
+  title={p.seoTitle}
+  description={p.metaDesc}
+  canonical={canonicalUrl}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: 'Interactive 5-Year Vault', desc: 'Model your exact home state, revenue tier, and RA choice live.', href: p.vaultHref, label: 'Open Vault →' },
+    { title: '51-State Fee Directory', desc: 'Filter all 50 states + D.C. by 5-year statutory outlay.', href: '/states/', label: 'All 51 States →' },
+    { title: '16 Head-to-Head Audits', desc: 'Compare Wyoming, Delaware, California, Texas, New York & Florida.', href: '/compare/', label: 'View Comparisons →' },
+  ]}
+>
+  <article class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Header & Front-Loaded Verdict -->
+    <header data-track-sec="playbook-header" class="mx-auto max-w-4xl px-4 sm:px-6 pt-8 pb-8 sm:pt-12">
+      <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/" class="hover:underline" style="color:var(--gold)">Home</a>
+        <span>/</span>
+        <a href="/handbook/" class="hover:underline" style="color:var(--gold)">Handbook</a>
+        <span>/</span>
+        <span>{p.category}</span>
+      </nav>
+
+      <div class="space-y-4 pb-8 border-b" style="border-color:var(--gold-hairline)">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">
+          <span>{p.kicker}</span>
+          <span style="color:var(--gold-hairline-strong)">•</span>
+          <span>Audited {p.auditDate}</span>
+          <span style="color:var(--gold-hairline-strong)">•</span>
+          <span>{p.readMinutes} min read</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          {p.title}
+        </h1>
+
+        <!-- Executive Bottom Line -->
+        <div class="rounded-2xl p-5 sm:p-6 space-y-2" style="background:var(--gold-glow);border:1px solid var(--gold-hairline-strong)">
+          <div class="font-mono text-[10px] uppercase tracking-[0.16em]" style="color:var(--gold)">2026 Executive Verdict</div>
+          <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-primary)">
+            {p.openingVerdict}
+          </p>
+        </div>
+
+        <!-- 4 Key Numbers -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+          {p.keyStats.map((st) => (
+            <div class="rounded-xl p-3.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+              <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">{st.label}</div>
+              <div
+                class="font-mono text-base sm:text-lg font-bold mt-1"
+                style={`color:${st.tone === 'jade' ? 'var(--jade)' : st.tone === 'amber' ? 'var(--amber)' : 'var(--gold)'}`}
+              >
+                {st.value}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </header>
+
+    <!-- Body Sections -->
+    <div class="mx-auto max-w-4xl px-4 sm:px-6 pb-10 space-y-10">
+      {p.sections.map((sec, sIdx) => (
+        <section data-track-sec={`playbook-sec-${sIdx + 1}`} class="space-y-4">
+          <h2 class="text-2xl sm:text-3xl font-normal leading-snug" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            {sec.heading}
+          </h2>
+
+          {sec.paragraphs.map((para) => (
+            <p class="text-sm sm:text-base leading-[1.78]" style="color:var(--ink-secondary)">
+              {para}
+            </p>
+          ))}
+
+          {sec.bullets && sec.bullets.length > 0 && (
+            <ul class="space-y-2.5 pt-1">
+              {sec.bullets.map((b) => (
+                <li
+                  class="rounded-xl px-4 py-3 text-sm leading-relaxed flex items-start gap-3"
+                  style="background:var(--bg-velvet);border:1px solid var(--gold-hairline-subtle);color:var(--ink-secondary)"
+                >
+                  <span class="font-mono text-xs mt-0.5 shrink-0" style="color:var(--gold)">▸</span>
+                  <span>{b}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {sec.table && (
+            <div class="rounded-2xl overflow-hidden mt-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+              <div class="px-4 py-3 border-b font-mono text-[11px] uppercase tracking-wider" style="background:var(--bg-recess);border-color:var(--gold-hairline);color:var(--gold)">
+                {sec.table.caption}
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[600px] text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr class="font-mono text-[11px] uppercase border-b" style="border-color:var(--gold-hairline);color:var(--ink-muted)">
+                      {sec.table.headers.map((h, hIdx) => (
+                        <th class={`py-3 px-4 ${hIdx > 0 ? 'text-right' : ''}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+                    {sec.table.rows.map((row) => (
+                      <tr>
+                        {row.map((cell, cIdx) => {
+                          const isAmber = /^\+/.test(cell) || /Deadweight|Skip/i.test(cell);
+                          const isJade = /^-|Optimal|Winner/i.test(cell);
+                          return (
+                            <td
+                              class={`py-3 px-4 ${cIdx > 0 ? 'text-right font-mono' : 'font-medium'}`}
+                              style={`color:${isAmber ? 'var(--amber)' : isJade ? 'var(--jade)' : cIdx === 0 ? 'var(--ink-primary)' : 'var(--ink-secondary)'}`}
+                            >
+                              {cell}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
+      ))}
+
+      <!-- When to Walk Away Block -->
+      <section data-track-sec="playbook-walk-away" class="rounded-2xl p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">When to Skip / Walk Away</div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          {p.whenToWalkAway.heading}
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          {p.whenToWalkAway.summary}
+        </p>
+        <ul class="space-y-2 pt-1">
+          {p.whenToWalkAway.points.map((pt) => (
+            <li class="text-sm leading-relaxed flex items-start gap-2.5" style="color:var(--ink-primary)">
+              <span class="font-mono text-xs mt-1 shrink-0" style="color:var(--amber)">✕</span>
+              <span>{pt}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <!-- Verified Official .gov Source Citations -->
+      <section data-track-sec="playbook-sources" class="rounded-2xl p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="space-y-1">
+          <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Verified Official .gov Source Citations</div>
+          <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Primary Government Statutes &amp; Fee Schedules Referenced
+          </h2>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {citedSources.map((item) => (
+            <div class="rounded-xl p-3.5 space-y-1.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+              <div class="font-mono font-semibold" style="color:var(--gold)">{item.name}</div>
+              <a href={item.source.url} target="_blank" rel="noopener noreferrer" class="block font-medium hover:underline" style="color:var(--ink-primary)">
+                {item.source.label} ↗
+              </a>
+              <p class="leading-relaxed" style="color:var(--ink-muted)">{item.source.statute}</p>
+              {item.source.taxUrl && item.source.taxLabel && (
+                <a href={item.source.taxUrl} target="_blank" rel="noopener noreferrer" class="inline-block font-mono hover:underline" style="color:var(--gold)">
+                  {item.source.taxLabel} ↗
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <!-- Closing Vault + Partner CTA -->
+      <section data-track-sec="playbook-cta" class="rounded-2xl p-6 space-y-4" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5 max-w-xl">
+            <div class="font-mono text-[11px] uppercase tracking-wider font-bold" style="color:var(--jade)">Verify &amp; Execute Cleanly</div>
+            <div class="text-xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              Model Your Exact State Numbers or File Privately Without Upsell Traps
+            </div>
+            <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+              {northwest.name} ({northwest.priceHint}) provides privacy-by-default physical street addresses across all 50 states and flat ${northwest.raRenewalYearly}/yr Registered Agent renewals.
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+            <a
+              href={partnerHref}
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="champagne-cta champagne-cta--primary"
+              style="padding:12px 18px;font-size:13px;border-radius:12px"
+            >
+              File Privately via {northwest.name} →
+            </a>
+            <a
+              href={p.vaultHref}
+              class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+            >
+              {p.vaultLabel}
+            </a>
+          </div>
+        </div>
+        <p class="text-[10.5px]" style="color:var(--ink-muted)">
+          FTC Disclosure: Outbound partner link routes via <code>/api/go</code> with <code>rel="sponsored nofollow noopener"</code>. We may earn a commission at zero cost to you; statutory fees are identical when filing directly on your state’s .gov portal.
+        </p>
+      </section>
+
+      <!-- Email Ledger Capture -->
+      <LedgerEmailCapture
+        compact={true}
+        contextTitle={p.title}
+        contextUrl={`/handbook/${p.slug}/`}
+      />
+
+      <!-- Related Links -->
+      <section data-track-sec="playbook-related" class="space-y-6 pt-2">
+        <div class="space-y-3">
+          <h2 class="text-xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Directly Linked Audits &amp; Ledgers
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {p.relatedLinks.map((lnk) => (
+              <a
+                href={lnk.href}
+                class="rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 transition"
+                style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+              >
+                <span class="text-sm font-medium" style="color:var(--ink-primary)">{lnk.label}</span>
+                <span class="font-mono text-xs shrink-0" style="color:var(--gold)">→</span>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              More 2026 Handbook Playbooks
+            </h2>
+            <a href="/handbook/" class="font-mono text-xs hover:underline" style="color:var(--gold)">All 6 playbooks →</a>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {otherPlaybooks.map((op) => (
+              <a
+                href={`/handbook/${op.slug}/`}
+                class="rounded-xl p-4 transition space-y-1.5"
+                style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+              >
+                <div class="font-mono text-[10px] uppercase" style="color:var(--gold)">{op.category}</div>
+                <div class="text-sm font-semibold leading-snug" style="color:var(--ink-primary)">{op.title}</div>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  </article>
+</BaseLayout>

@@ -1,0 +1,543 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { SITE } from '../../../config/site';
+import {
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  rankAll51States,
+  fmtUsd,
+} from '../../../data/states';
+import {
+  buildHreflang,
+  getEsStateName,
+  getEsCadence,
+  ES_PARTNERS,
+} from '../../../lib/i18n-es';
+
+const statutoryRanked = rankAll51States(false, 100000);
+const raRanked = rankAll51States(true, 100000);
+const raMap = new Map(raRanked.map((r) => [r.state.code, r]));
+
+const ZERO_INCOME_TAX = new Set(['AK', 'FL', 'NV', 'NH', 'SD', 'TN', 'TX', 'WA', 'WY']);
+
+const rows = statutoryRanked.map((item, idx) => {
+  const s = item.state;
+  const ra = raMap.get(s.code)!;
+  const esName = getEsStateName(s.code);
+  const zeroAnnual = s.annual === 0 && s.minTax === 0;
+  const anon = s.privacy >= 4;
+  const zeroIncome = ZERO_INCOME_TAX.has(s.code);
+  const highForeign = s.foreignQual >= 200;
+  return {
+    rank: idx + 1,
+    code: s.code,
+    slug: s.slug,
+    esName,
+    enName: s.name,
+    filing: s.filing,
+    pubFee: s.pubFee,
+    annual: s.annual,
+    minTax: s.minTax,
+    foreignQual: s.foreignQual,
+    privacy: s.privacy,
+    cadenceEs: getEsCadence(s),
+    statY1: item.year1Cash,
+    stat5Yr: item.fiveYearTotal,
+    raY1: ra.year1Cash,
+    ra5Yr: ra.fiveYearTotal,
+    zeroAnnual,
+    anon,
+    zeroIncome,
+    highForeign,
+  };
+});
+
+const cheapest = rows[0];
+const costliest = rows[rows.length - 1];
+const zeroAnnualCount = rows.filter((r) => r.zeroAnnual).length;
+const anonCount = rows.filter((r) => r.anon).length;
+const highTrapCount = rows.filter((r) => r.highForeign).length;
+
+const directoryPartners = [ES_PARTNERS.northwest, ES_PARTNERS.bizee, ES_PARTNERS.zenbusiness];
+
+const faqs = [
+  {
+    q: '¿Por qué estados con registro de $40–$50 USD pueden ser más caros que Wyoming en 5 años?',
+    a: 'Las tablas que solo publican la tarifa del Año 1 ocultan impuestos mínimos obligatorios. Kentucky cobra $40 USD al registrar, pero exige $175 USD/año de impuesto LLET más $15/año de informe ($975 USD en 5 años). Arkansas cobra $45 USD al registrar pero impone $150 USD/año de franchise tax ($795 USD en 5 años). Wyoming cuesta $100 USD iniciales y $60 USD/año, totalizando solo $340 USD estatutarios en 5 años.',
+  },
+  {
+    q: '¿Puedo elegir el #1 Nuevo México ($50) o Wyoming ($340) si vivo en California, Florida o Texas?',
+    a: 'No si operas físicamente tu negocio desde esos estados. Al vivir y dirigir tu LLC desde California, Florida o Texas creas nexo físico local: el estado te obliga a tramitar Foreign Qualification (por ejemplo $750 USD en Texas o el piso de $800 USD/año en California) y pagar en ambos estados. Solo los fundadores no residentes en el extranjero o holdings pasivos pueden elegir libremente del top de esta tabla.',
+  },
+  {
+    q: '¿Qué incluye la columna "Total 5 Años" en este directorio de 51 jurisdicciones?',
+    a: `Suma la tarifa inicial de registro estatal, publicación obligatoria en prensa donde aplica (Nueva York, Arizona, Nebraska), 4 ciclos de informes anuales o bienales y 5 años de impuesto mínimo obligatorio de franquicia o entidad (modelado a $100,000 USD de ingresos). Al activar el selector de Agente Registrado se añaden $${RA_ANNUAL_FEE} USD/año ($${RA_ANNUAL_FEE * 5} USD en 5 años), obligatorio para no residentes.`,
+  },
+];
+
+const pageTitle = 'Tarifas LLC EE. UU. por Estado 2026: Ranking de los 51 Estados';
+const pageDesc =
+  'Directorio interactivo 2026 con tarifas de registro, informes anuales, impuestos mínimos, privacidad y costo real a 5 años para abrir una LLC en los 50 estados + D.C.';
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Inicio (ES)', item: `${SITE.url}/es/` },
+      { '@type': 'ListItem', position: 2, name: '51 Estados', item: `${SITE.url}/es/estados/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  lang="es"
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/es/estados/`}
+  hreflangLinks={buildHreflang('/states/', '/es/estados/')}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: 'Calculadora LLC 5 Años', desc: 'Simula tu estado de residencia vs. constitución y detecta la trampa Foreign Qualification.', href: '/es/', label: 'Calculadora →' },
+    { title: 'Guía LLC No Residentes', desc: 'Wyoming ($965) vs Nuevo México ($675) vs Delaware ($2,735), EIN sin SSN y Form 5472.', href: '/es/llc-no-residentes/', label: 'No Residentes →' },
+    { title: 'Comparativas Directas (EN)', desc: '16 auditorías cara a cara incluyendo Wyoming vs Delaware y California vs Wyoming.', href: '/compare/', label: 'Comparar →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero Header -->
+    <section data-track-sec="es-states-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-6 sm:pt-12">
+      <nav aria-label="Migas de pan" class="mb-4 flex items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/es/" class="hover:underline" style="color:var(--gold)">Calculadora ES</a>
+        <span>/</span>
+        <span>51 Estados</span>
+      </nav>
+
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b" style="border-color:var(--gold-hairline)">
+        <div class="max-w-3xl space-y-3">
+          <div class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em]" style="color:var(--gold)">
+            <span>Auditoría Estatutaria {DATA_AUDIT_DATE}</span>
+            <span style="color:var(--gold-hairline-strong)">•</span>
+            <span>50 Estados + Distrito de Columbia</span>
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Tarifas LLC por Estado 2026: Ranking Completo de 51 Jurisdicciones
+          </h1>
+          <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-secondary)">
+            Todas las cifras en <strong style="color:var(--ink-primary)">USD</strong> provienen de nuestra auditoría {DATA_AUDIT_DATE} sobre las Secretarías de Estado de EE. UU. y están ordenadas por desembolso real a 5 años (registro inicial + publicación + 4 renovaciones + 5 años de impuestos mínimos). Nuevo México, Misuri y Misisipi empatan en <strong class="font-mono" style="color:var(--jade)">{fmtUsd(cheapest.stat5Yr)}</strong>; Delaware subió a <strong class="font-mono" style="color:var(--amber)">$2,110</strong> con HB 400; California cierra la tabla en <strong class="font-mono" style="color:var(--amber)">{fmtUsd(costliest.stat5Yr)}</strong>.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">#1 Más Barato (5 años)</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--jade)">{fmtUsd(cheapest.stat5Yr)} <span class="text-xs font-normal">NM/MO/MS</span></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">$0 Informe Anual</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--gold)">{zeroAnnualCount} <span class="text-xs font-normal">Estados</span></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Anonimato (4–5/5)</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--jade)">{anonCount} <span class="text-xs font-normal">Estados</span></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Más Costoso (5 años)</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--amber)">{fmtUsd(costliest.stat5Yr)} <span class="text-xs font-normal">{costliest.code}</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Bar -->
+    <section data-track-sec="es-states-controls" class="mx-auto max-w-6xl px-4 sm:px-6 pb-4">
+      <div class="rounded-2xl p-4 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="flex flex-col md:flex-row gap-3 md:items-center justify-between">
+          <!-- Search -->
+          <div class="relative flex-1 max-w-md">
+            <label for="es-state-search" class="sr-only">Buscar estado por nombre o código</label>
+            <input
+              id="es-state-search"
+              name="es_state_search"
+              type="search"
+              placeholder="Buscar estado o código (ej. Wyoming, Nueva York, FL, TX)..."
+              autocomplete="off"
+              class="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--ink-primary)"
+            />
+          </div>
+
+          <!-- RA Mode Toggle -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-[11px] uppercase tracking-wider" style="color:var(--ink-muted)">Base de Costo:</span>
+            <div class="inline-flex rounded-xl p-1 gap-1" style="background:var(--bg-recess);border:1px solid var(--gold-hairline)" role="group" aria-label="Alternar Agente Registrado">
+              <button
+                type="button"
+                data-ra-mode="statutory"
+                aria-pressed="true"
+                class="ra-btn dir-toggle-btn is-active rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+              >
+                Solo Estatales
+              </button>
+              <button
+                type="button"
+                data-ra-mode="ra"
+                aria-pressed="false"
+                class="ra-btn dir-toggle-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+              >
+                Con AR ${RA_ANNUAL_FEE}/año
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Pills + Sort -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros de jurisdicciones">
+            <button type="button" data-filter="all" aria-pressed="true" class="filter-pill dir-pill is-active rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              Todos (51)
+            </button>
+            <button type="button" data-filter="zero-annual" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              $0 Informe Anual ({zeroAnnualCount})
+            </button>
+            <button type="button" data-filter="anonymous" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              Anonimato Alto ({anonCount})
+            </button>
+            <button type="button" data-filter="zero-income" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              0% Renta Estatal
+            </button>
+            <button type="button" data-filter="high-trap" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              Foreign Qual ≥$200 ({highTrapCount})
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <label for="es-state-sort" class="font-mono text-[11px] uppercase tracking-wider" style="color:var(--ink-muted)">Orden:</label>
+            <select
+              id="es-state-sort"
+              name="es_state_sort"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-mono outline-none cursor-pointer"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--ink-primary)"
+            >
+              <option value="5yr-asc">Total 5 años: Menor → Mayor</option>
+              <option value="5yr-desc">Total 5 años: Mayor → Menor</option>
+              <option value="filing-asc">Registro Inicial: Menor → Mayor</option>
+              <option value="privacy-desc">Privacidad: Mayor → Menor</option>
+              <option value="name-asc">Nombre: A → Z</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono pt-1" style="color:var(--ink-muted)">
+          <span id="es-visible-count">Mostrando 51 de 51 jurisdicciones</span>
+          <span id="es-ra-note">Mostrando tarifas estatales domésticas (Auto-Agente = $0/año)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 51-Jurisdiction Spanish Fee Table -->
+    <section data-track-sec="es-states-table" class="mx-auto max-w-6xl px-4 sm:px-6 pb-10">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[820px] text-left border-collapse">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase tracking-wider border-b" style="background:var(--gold-glow);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3.5 px-4 w-12">#</th>
+                <th class="py-3.5 px-4">Estado / Jurisdicción</th>
+                <th class="py-3.5 px-3 text-right">Registro</th>
+                <th class="py-3.5 px-3 text-right">Informe Anual</th>
+                <th class="py-3.5 px-3 text-right">Impuesto Mín.</th>
+                <th class="py-3.5 px-3 text-right">Total 5 Años</th>
+                <th class="py-3.5 px-3 text-center">Privacidad</th>
+                <th class="py-3.5 px-4 text-right">Auditoría</th>
+              </tr>
+            </thead>
+            <tbody id="es-states-tbody" class="divide-y text-sm" style="border-color:var(--gold-hairline-subtle)">
+              {rows.map((r) => (
+                <tr
+                  class="state-row dir-table-row transition"
+                  data-code={r.code}
+                  data-search={`${r.esName} ${r.enName} ${r.code}`.toLowerCase()}
+                  data-name={r.esName.toLowerCase()}
+                  data-zero-annual={r.zeroAnnual ? '1' : '0'}
+                  data-anon={r.anon ? '1' : '0'}
+                  data-zero-income={r.zeroIncome ? '1' : '0'}
+                  data-high-trap={r.highForeign ? '1' : '0'}
+                  data-filing={r.filing}
+                  data-stat-5yr={r.stat5Yr}
+                  data-ra-5yr={r.ra5Yr}
+                  data-privacy={r.privacy}
+                >
+                  <td class="py-3.5 px-4 font-mono text-xs" style="color:var(--ink-muted)">#{r.rank}</td>
+                  <td class="py-3.5 px-4">
+                    <a href={`/es/estado/${r.slug}/`} class="group inline-flex items-center gap-2 font-semibold" style="color:var(--ink-primary)">
+                      <span class="font-mono text-[11px] px-1.5 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold);border:1px solid var(--gold-hairline)">{r.code}</span>
+                      <span class="group-hover:underline">{r.esName}</span>
+                    </a>
+                    <div class="mt-1 flex flex-wrap gap-1.5">
+                      {r.anon && (
+                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)">Anónima</span>
+                      )}
+                      {r.zeroIncome && (
+                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold)">0% Renta</span>
+                      )}
+                      {r.pubFee > 0 && (
+                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)">Pub {fmtUsd(r.pubFee)}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-primary)">{fmtUsd(r.filing)}</td>
+                  <td class="py-3.5 px-3 text-right font-mono" style="color:var(--ink-secondary)">{fmtUsd(r.annual)}/año</td>
+                  <td class="py-3.5 px-3 text-right font-mono" style={`color:${r.minTax > 0 ? 'var(--amber)' : 'var(--ink-muted)'}`}>
+                    {r.minTax > 0 ? `${fmtUsd(r.minTax)}/año` : '$0'}
+                  </td>
+                  <td class="cell-5yr py-3.5 px-3 text-right font-mono font-bold" style={`color:${r.stat5Yr <= 200 ? 'var(--jade)' : r.stat5Yr >= 1000 ? 'var(--amber)' : 'var(--gold)'}`}>
+                    {fmtUsd(r.stat5Yr)}
+                  </td>
+                  <td class="py-3.5 px-3 text-center font-mono text-xs" style={`color:${r.privacy >= 4 ? 'var(--jade)' : 'var(--ink-secondary)'}`}>
+                    {r.privacy}/5
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <a href={`/es/estado/${r.slug}/`} class="font-mono text-xs font-semibold hover:underline whitespace-nowrap" style="color:var(--gold)">
+                      Ver detalle →
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div id="es-empty-state" class="hidden p-8 text-center text-sm" style="color:var(--ink-muted)">
+          Ningún estado coincide con tu búsqueda actual. Prueba reiniciar el filtro a <strong>Todos (51)</strong>.
+        </div>
+      </div>
+    </section>
+
+    <!-- Partner Cards -->
+    <section data-track-sec="es-states-partners" class="mx-auto max-w-6xl px-4 sm:px-6 pb-10">
+      <div class="rounded-2xl p-5 sm:p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3 border-b" style="border-color:var(--gold-hairline-subtle)">
+          <div>
+            <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Proveedores de Registro 2026</div>
+            <h2 class="text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              Compara Servicios de Constitución y Agente Registrado
+            </h2>
+          </div>
+          <a href="/es/" class="font-mono text-xs font-semibold hover:underline" style="color:var(--gold)">
+            Abrir calculadora personalizada →
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {directoryPartners.map((partner, idx) => (
+            <div
+              class="rounded-xl p-4 flex flex-col justify-between gap-4"
+              style={idx === 0
+                ? 'background:var(--gold-glow);border:1px solid var(--gold-hairline-strong)'
+                : 'background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)'}
+            >
+              <div class="space-y-2">
+                <span class="inline-block font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded" style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)">
+                  {partner.badge}
+                </span>
+                <div class="text-base font-semibold" style="color:var(--ink-primary)">{partner.name}</div>
+                <div class="font-mono text-[11px]" style="color:var(--gold)">{partner.priceHint}</div>
+                <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">{partner.desc}</p>
+              </div>
+              <a
+                href={`/api/go?p=${partner.slug}&pos=es_estados`}
+                rel="sponsored nofollow noopener"
+                target="_blank"
+                class={idx === 0 ? 'champagne-cta champagne-cta--primary w-full py-2.5 text-xs' : 'champagne-cta w-full py-2.5 text-xs'}
+              >
+                {partner.cta}
+              </a>
+            </div>
+          ))}
+        </div>
+        <p class="text-[11px] font-mono leading-relaxed" style="color:var(--ink-muted)">
+          Aviso FTC: Los enlaces patrocinados pueden generar una comisión de referido sin costo adicional para ti. Las tarifas estatales son idénticas al registrar directamente ante cada Secretaría de Estado.
+        </p>
+      </div>
+    </section>
+
+    <!-- Foreign Qualification Warning + FAQ -->
+    <section data-track-sec="es-states-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-6">
+      <div class="rounded-2xl p-5 sm:p-6 space-y-3" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--amber)">Cuándo Ignorar el Top de Esta Tabla</div>
+        <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Si Vives en EE. UU., Formar en Otro Estado Casi Siempre Te Cuesta Más
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          Si resides en California ($4,130), Massachusetts ($2,500), Nueva York ($918), Florida ($680) o Texas ($300), abrir tu LLC en Nuevo México ($50) o Wyoming ($340) NO elimina las obligaciones de tu estado de residencia: activa la <strong>Foreign Qualification</strong> y duplica tarifas y agentes registrados. El top del ranking es ideal principalmente para <strong>fundadores no residentes (Latinoamérica / España)</strong> sin oficina física en EE. UU.
+        </p>
+      </div>
+
+      <div class="rounded-2xl p-5 sm:p-7 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Preguntas Frecuentes sobre Tarifas por Estado (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {faqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <style>
+    .dir-table-row:hover {
+      background: var(--bg-velvet-hover);
+    }
+    .dir-toggle-btn {
+      background: transparent;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+    }
+    .dir-toggle-btn:hover {
+      color: var(--ink-primary);
+    }
+    .dir-toggle-btn.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+      border-color: var(--gold);
+    }
+    .dir-pill {
+      background: var(--bg-recess);
+      color: var(--ink-primary);
+      border: 1px solid var(--gold-hairline);
+    }
+    .dir-pill:hover {
+      border-color: var(--gold-hairline-strong);
+      background: var(--gold-glow);
+    }
+    .dir-pill.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+      border-color: var(--gold);
+    }
+    :global(html[data-theme="light"]) .dir-toggle-btn.is-active,
+    :global(html[data-theme="light"]) .dir-pill.is-active {
+      color: #FFFFFF;
+    }
+  </style>
+
+  <script is:inline>
+    (function () {
+      var tbody = document.getElementById('es-states-tbody');
+      var searchInput = document.getElementById('es-state-search');
+      var sortSelect = document.getElementById('es-state-sort');
+      var countEl = document.getElementById('es-visible-count');
+      var raNoteEl = document.getElementById('es-ra-note');
+      var emptyEl = document.getElementById('es-empty-state');
+      var filterBtns = Array.prototype.slice.call(document.querySelectorAll('.filter-pill'));
+      var raBtns = Array.prototype.slice.call(document.querySelectorAll('.ra-btn'));
+      var rows = Array.prototype.slice.call(tbody ? tbody.querySelectorAll('tr.state-row') : []);
+
+      var activeFilter = 'all';
+      var raMode = 'statutory';
+
+      function fmt(n) {
+        var r = Math.round(Number(n) || 0);
+        return (r < 0 ? '-$' : '$') + Math.abs(r).toLocaleString('en-US');
+      }
+
+      function applyAll() {
+        var q = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+        var sortBy = sortSelect ? sortSelect.value : '5yr-asc';
+
+        rows.sort(function (a, b) {
+          var a5 = Number(raMode === 'ra' ? a.dataset.ra5yr : a.dataset.stat5yr);
+          var b5 = Number(raMode === 'ra' ? b.dataset.ra5yr : b.dataset.stat5yr);
+          var af = Number(a.dataset.filing);
+          var bf = Number(b.dataset.filing);
+          var ap = Number(a.dataset.privacy);
+          var bp = Number(b.dataset.privacy);
+          if (sortBy === '5yr-asc') return a5 - b5 || af - bf;
+          if (sortBy === '5yr-desc') return b5 - a5 || bf - af;
+          if (sortBy === 'filing-asc') return af - bf || a5 - b5;
+          if (sortBy === 'privacy-desc') return bp - ap || a5 - b5;
+          return (a.dataset.name || '').localeCompare(b.dataset.name || '', 'es');
+        });
+
+        var visible = 0;
+        rows.forEach(function (tr) {
+          tbody.appendChild(tr);
+
+          var tot = Number(raMode === 'ra' ? tr.dataset.ra5yr : tr.dataset.stat5yr);
+          var c5 = tr.querySelector('.cell-5yr');
+          if (c5) {
+            c5.textContent = fmt(tot);
+            var low = raMode === 'ra' ? 825 : 200;
+            var high = raMode === 'ra' ? 1625 : 1000;
+            c5.style.color = tot <= low ? 'var(--jade)' : tot >= high ? 'var(--amber)' : 'var(--gold)';
+          }
+
+          var matchFilter = true;
+          if (activeFilter === 'zero-annual') matchFilter = tr.dataset.zeroAnnual === '1';
+          else if (activeFilter === 'anonymous') matchFilter = tr.dataset.anon === '1';
+          else if (activeFilter === 'zero-income') matchFilter = tr.dataset.zeroIncome === '1';
+          else if (activeFilter === 'high-trap') matchFilter = tr.dataset.highTrap === '1';
+
+          var matchSearch = !q || (tr.dataset.search || '').indexOf(q) !== -1;
+
+          if (matchFilter && matchSearch) {
+            tr.style.display = '';
+            visible++;
+          } else {
+            tr.style.display = 'none';
+          }
+        });
+
+        if (countEl) countEl.textContent = 'Mostrando ' + visible + ' de 51 jurisdicciones';
+        if (raNoteEl) {
+          raNoteEl.textContent =
+            raMode === 'ra'
+              ? 'Incluye Agente Registrado comercial a $125 USD/año ($625 en 5 años)'
+              : 'Mostrando tarifas estatales domésticas (Auto-Agente = $0/año)';
+        }
+        if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
+      }
+
+      filterBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeFilter = btn.dataset.filter || 'all';
+          filterBtns.forEach(function (b) {
+            var active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.classList.toggle('is-active', active);
+          });
+          applyAll();
+        });
+      });
+
+      raBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          raMode = btn.dataset.raMode || 'statutory';
+          raBtns.forEach(function (b) {
+            var active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.classList.toggle('is-active', active);
+          });
+          applyAll();
+        });
+      });
+
+      if (searchInput) searchInput.addEventListener('input', applyAll);
+      if (sortSelect) sortSelect.addEventListener('change', applyAll);
+    })();
+  </script>
+</BaseLayout>

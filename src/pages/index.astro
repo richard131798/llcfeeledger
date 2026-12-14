@@ -1,0 +1,725 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VaultEngine from '../components/VaultEngine.astro';
+import LedgerEmailCapture from '../components/LedgerEmailCapture.astro';
+import { SITE } from '../config/site';
+import { buildHomeJsonLd } from '../lib/home-schema';
+import { buildHreflang } from '../lib/i18n-es';
+import {
+  STATES,
+  DATA_AUDIT_DATE,
+  calculateStructure,
+  fmtUsd,
+  getOfficialSource,
+} from '../data/states';
+
+// Benchmark 8 flagship jurisdictions directly from single-source states.ts
+const BENCHMARK_ORDER = ['WY', 'DE', 'CA', 'TX', 'FL', 'NY', 'NV', 'NM'] as const;
+const benchmarks = BENCHMARK_ORDER.map((code) => {
+  const s = STATES[code];
+  const calc = calculateStructure(code, code, 100000, 5, false);
+  return {
+    state: s,
+    fiveYearStatutory: calc.total,
+    year1: calc.year1Cash,
+    recurring: calc.annualBurn,
+  };
+});
+
+// Exact computed figures for head-to-head comparison cards & decisive FAQ
+const wy5 = calculateStructure('WY', 'WY', 100000, 5, false).total; // $340
+const wy5Ra = calculateStructure('WY', 'WY', 100000, 5, true).total; // $965
+const de5 = calculateStructure('DE', 'DE', 100000, 5, false).total; // $2,110
+const de5Ra = calculateStructure('DE', 'DE', 100000, 5, true).total; // $2,735
+const ca5 = calculateStructure('CA', 'CA', 100000, 5, false).total; // $4,130
+const wyInCaRa = calculateStructure('WY', 'CA', 100000, 5, true).total; // $5,720
+const caDomRa = calculateStructure('CA', 'CA', 100000, 5, true).total; // $4,755
+const wyCaWaste = wyInCaRa - caDomRa; // $965
+const nm5 = calculateStructure('NM', 'NM', 100000, 5, false).total; // $50
+const nv5 = calculateStructure('NV', 'NV', 100000, 5, false).total; // $1,825
+const ny5 = calculateStructure('NY', 'NY', 100000, 5, false).total; // $918
+const tx5 = calculateStructure('TX', 'TX', 100000, 5, false).total; // $300
+
+const comparisons = [
+  {
+    href: '/compare/wyoming-vs-delaware/',
+    title: 'Wyoming vs. Delaware',
+    tag: `Saves ${fmtUsd(de5 - wy5)} / 5 Yrs`,
+    summary: `Wyoming totals ${fmtUsd(wy5)} over 5 years vs. Delaware's ${fmtUsd(de5)} after HB 400 lifted the flat annual tax to $400/yr. Pick Wyoming for bootstrapped or non-US LLCs; reserve Delaware for institutional C-Corps.`,
+  },
+  {
+    href: '/compare/california-vs-wyoming/',
+    title: 'California vs. Wyoming',
+    tag: `Avoid ${fmtUsd(wyCaWaste)} Duplicate Trap`,
+    summary: `Living in California with a Wyoming LLC triggers mandatory Foreign Qualification plus CA's $800/yr FTB floor, wasting ${fmtUsd(wyCaWaste)} over 5 years on duplicate filings and Registered Agents.`,
+  },
+  {
+    href: '/compare/wyoming-vs-new-mexico/',
+    title: 'Wyoming vs. New Mexico',
+    tag: `${fmtUsd(nm5)} vs. ${fmtUsd(wy5)} Statutory`,
+    summary: `New Mexico wins pure 5-year price (${fmtUsd(nm5)} one-time, $0/yr reports) with anonymous filings. Wyoming costs ${fmtUsd(wy5 - nm5)} more over 5 years to gain explicitly codified single-member charging order protection.`,
+  },
+  {
+    href: '/compare/delaware-vs-nevada/',
+    title: 'Delaware vs. Nevada',
+    tag: `${fmtUsd(de5)} vs. ${fmtUsd(nv5)} Statutory`,
+    summary: `Nevada's $425 setup + $350/yr list and license (${fmtUsd(nv5)}/5yr) costs 5.4× Wyoming with thinner case law than Delaware (${fmtUsd(de5)}/5yr). Neither beats Wyoming for solo holding companies.`,
+  },
+  {
+    href: '/compare/new-york-vs-delaware/',
+    title: 'New York vs. Delaware',
+    tag: 'Publication Rule Applies to Both',
+    summary: `Qualifying a Delaware LLC into New York still forces Section 206's 6-week newspaper publication (~$450 Albany / $1,400+ NYC) plus $250 foreign registration and Delaware's $400/yr tax.`,
+  },
+  {
+    href: '/compare/texas-vs-delaware/',
+    title: 'Texas vs. Delaware',
+    tag: '$750 TX Foreign Penalty',
+    summary: `Domestic Texas LLCs pay ${fmtUsd(tx5)} once and $0/yr under $2.47M revenue. Registering a Delaware LLC into Texas triggers a $750 Foreign Qualification fee plus ${fmtUsd(de5)} in Delaware tax.`,
+  },
+];
+
+const partnerTrueCostRows = [
+  {
+    name: 'DIY Secretary of State',
+    badge: 'Zero Markup',
+    year1Fee: '$0',
+    renewalRate: '$0/yr (self-RA)',
+    fiveYearTotal: '$0',
+    mathNote: 'State statutory fees only',
+    bestFor: 'Domestic founders fine with a public home street address',
+    href: '/states/',
+    cta: 'View .gov Portals →',
+    isAffiliate: false,
+    isDiy: true,
+  },
+  {
+    name: 'Bizee (Incfile)',
+    badge: 'Lowest 5-Yr RA',
+    year1Fee: '$0 (+ 1st yr RA free)',
+    renewalRate: '$119/yr RA (Yrs 2–5)',
+    fiveYearTotal: '$476',
+    mathNote: '$0 + 4 × $119',
+    bestFor: 'Cost-conscious founders wanting commercial RA renewals under $120/yr',
+    href: '/api/go?p=bizee&pos=partner_table',
+    cta: 'Check Bizee →',
+    isAffiliate: true,
+    isDiy: false,
+  },
+  {
+    name: 'Northwest Registered Agent',
+    badge: 'Privacy Leader',
+    year1Fee: '$39 (+ 1st yr RA)',
+    renewalRate: '$125/yr RA (Yrs 2–5)',
+    fiveYearTotal: '$539',
+    mathNote: '$39 + 4 × $125',
+    bestFor: 'Anonymous WY/NM/DE filings with zero aggressive upsells',
+    href: '/api/go?p=northwest&pos=partner_table',
+    cta: 'File via Northwest →',
+    isAffiliate: true,
+    isDiy: false,
+  },
+  {
+    name: 'ZenBusiness',
+    badge: 'Guided Domestic',
+    year1Fee: '$0 Starter',
+    renewalRate: '$199/yr RA (Yrs 2–5)',
+    fiveYearTotal: '$796',
+    mathNote: '$0 + 4 × $199',
+    bestFor: 'US domestic founders who want automated report reminders',
+    href: '/api/go?p=zenbusiness&pos=partner_table',
+    cta: 'Start at ZenBusiness →',
+    isAffiliate: true,
+    isDiy: false,
+  },
+  {
+    name: 'Stripe Atlas',
+    badge: 'VC & Global',
+    year1Fee: '$500 flat (DE + EIN)',
+    renewalRate: '$100/yr RA (Yrs 2–5)',
+    fiveYearTotal: '$900',
+    mathNote: '$500 + 4 × $100',
+    bestFor: 'Venture-track Delaware C-Corps & global SaaS teams',
+    href: '/api/go?p=stripe-atlas&pos=partner_table',
+    cta: 'Explore Stripe Atlas →',
+    isAffiliate: true,
+    isDiy: false,
+  },
+];
+
+const highIntentHubs = [
+  {
+    href: '/anonymous-llc-states/',
+    eyebrow: 'PRIVACY & CHARGING ORDER',
+    title: 'Anonymous LLC States (2026 Audit)',
+    desc: 'Compare Wyoming ($340/5yr), New Mexico ($50/5yr), Delaware ($2,110/5yr), and Nevada ($1,825/5yr) on public member disclosure and single-member asset shields.',
+    cta: 'Compare Privacy States →',
+  },
+  {
+    href: '/zero-annual-report-llc-states/',
+    eyebrow: '$0 RECURRING STATE FEES',
+    title: 'Zero Annual Report LLC States',
+    desc: 'Every US state with $0/yr LLC annual report fees (New Mexico, Missouri, Ohio, South Carolina, Arizona, Mississippi, and Texas under $2.47M).',
+    cta: 'View $0/Yr States →',
+  },
+  {
+    href: '/non-us-founder-llc/',
+    eyebrow: 'INTERNATIONAL FOUNDERS',
+    title: 'Non-US Founder US LLC Ledger',
+    desc: 'Zero domestic state nexus math for international SaaS and agency owners: Wyoming vs. New Mexico vs. Delaware plus the $25,000 IRS Form 5472 deadline.',
+    cta: 'Open Global Founder Hub →',
+  },
+];
+
+const verifiedGovSources = [
+  {
+    domain: 'corp.delaware.gov',
+    code: 'DE',
+    title: 'Delaware Division of Corporations',
+    url: getOfficialSource('DE').url,
+    statute: getOfficialSource('DE').statute,
+  },
+  {
+    domain: 'ftb.ca.gov',
+    code: 'CA',
+    title: 'California Franchise Tax Board',
+    url: getOfficialSource('CA').taxUrl || getOfficialSource('CA').url,
+    statute: getOfficialSource('CA').statute,
+  },
+  {
+    domain: 'wyobiz.wyo.gov',
+    code: 'WY',
+    title: 'Wyoming Secretary of State',
+    url: getOfficialSource('WY').url,
+    statute: getOfficialSource('WY').statute,
+  },
+  {
+    domain: 'comptroller.texas.gov',
+    code: 'TX',
+    title: 'Texas Comptroller of Public Accounts',
+    url: getOfficialSource('TX').taxUrl || getOfficialSource('TX').url,
+    statute: getOfficialSource('TX').statute,
+  },
+  {
+    domain: 'dos.ny.gov',
+    code: 'NY',
+    title: 'New York Department of State',
+    url: getOfficialSource('NY').url,
+    statute: getOfficialSource('NY').statute,
+  },
+  {
+    domain: 'irs.gov/forms-pubs/about-form-5472',
+    code: 'IRS',
+    title: 'IRS Form 5472 Official Guidance',
+    url: getOfficialSource('INTL').url,
+    statute: getOfficialSource('INTL').statute,
+  },
+];
+
+const statutoryChangelog = [
+  {
+    date: '2026-Q2',
+    code: 'DE',
+    statute: 'DE HB 400: $300 -> $400/yr',
+    detail: 'Delaware raised the flat annual LLC tax by $100/yr (due June 1), lifting 5-year statutory outlay to $2,110 before Registered Agent.',
+    href: '/state/delaware/',
+  },
+  {
+    date: '2026-Q2',
+    code: 'PA',
+    statute: 'PA Act 122: New $7/yr Annual Report',
+    detail: 'Pennsylvania replaced its legacy decennial filing with a mandatory $7/yr annual report due September 30 for all domestic and foreign LLCs.',
+    href: '/state/pennsylvania/',
+  },
+  {
+    date: '2026-Q2',
+    code: 'TX',
+    statute: 'TX Tax Code §171: $2.47M No-Tax-Due Threshold',
+    detail: 'Texas LLCs under $2.47M annualized revenue owe $0 franchise tax while filing only the $0 Public Information Report by May 15.',
+    href: '/state/texas/',
+  },
+  {
+    date: '2026-Q2',
+    code: 'FL',
+    statute: 'FL §605.0212: $400 Statutory Late Penalty after May 1',
+    detail: 'Florida Sunbiz automatically assesses a non-waivable $400 late fee on May 2 on top of the $138.75 annual report.',
+    href: '/state/florida/',
+  },
+];
+
+const playbooks = [
+  {
+    eyebrow: '2026 STATUTORY UPDATE',
+    title: 'Delaware HB 400: The $400/Yr LLC Tax Audit',
+    desc: `Why Delaware's jump from $300 to $400/yr pushes 5-year all-in maintenance to ${fmtUsd(de5Ra)} with Registered Agent, and exactly which founders should walk away.`,
+    href: '/handbook/delaware-400-llc-tax-hb400-2026/',
+  },
+  {
+    eyebrow: 'NEXUS & COMPLIANCE',
+    title: 'The Foreign Qualification Trap Explained',
+    desc: 'State-by-state breakdown of physical nexus triggers (Rev. & Tax Code §23101 in CA, $750 TX foreign fees, NY publication rules) that turn "cheap" out-of-state LLCs into double-tax bills.',
+    href: '/handbook/foreign-qualification-trap-explained/',
+  },
+  {
+    eyebrow: 'GLOBAL FOUNDERS',
+    title: 'Non-US Founder Playbook: WY vs. NM & Form 5472',
+    desc: 'How international solo founders legally pay $0 state foreign qualification while avoiding the $25,000 IRS Form 5472 non-filing penalty every April 15.',
+    href: '/handbook/non-us-founder-wyoming-vs-delaware-vs-new-mexico/',
+  },
+];
+
+const faqs = [
+  {
+    q: 'Does forming a Wyoming or Delaware LLC avoid California’s $800 franchise tax?',
+    a: `No. Under California Revenue & Taxation Code §23101, managing an LLC from a California home office constitutes doing business in California. You must register as a Foreign LLC ($90), pay California's $800/yr FTB minimum tax (${fmtUsd(ca5)} over 5 years before Gross Receipts Fees), and keep paying your formation state plus a second Registered Agent, wasting ${fmtUsd(wyCaWaste)} over 5 years compared to forming domestically in California.`,
+  },
+  {
+    q: 'How much does a Delaware LLC actually cost over 5 years after HB 400?',
+    a: `A domestic Delaware LLC costs ${fmtUsd(de5)} in pure state statutory fees over 5 years ($110 Certificate of Formation + 5 × $400 flat annual LLC tax due June 1 under Delaware House Bill 400). Adding a standard $125/yr commercial Registered Agent brings the 5-year total to ${fmtUsd(de5Ra)}, before any home-state Foreign Qualification fees.`,
+  },
+  {
+    q: 'Which US state has the lowest 5-year LLC cost in 2026?',
+    a: `New Mexico and Missouri tie for the lowest 5-year domestic statutory outlay in America at exactly ${fmtUsd(nm5)} ($50 one-time filing and $0/yr annual reports forever). New Mexico pulls ahead for privacy-focused non-resident founders because member and manager names are never collected on public state records.`,
+  },
+  {
+    q: 'When is a Wyoming LLC actually cheaper than forming in your home state?',
+    a: `Only in two scenarios: (1) you are a non-US international founder with zero US offices, warehouses, or W-2 employees (no home-state nexus), or (2) you are building a passive multi-state holding company for out-of-state assets or IP. If you live in any US state and actively run the business from home, domestic formation beats Wyoming on total 5-year compliance cost.`,
+  },
+  {
+    q: 'Do I have to pay for a commercial Registered Agent, or can I be my own?',
+    a: 'If you form domestically in the US state where you live, you can legally serve as your own Registered Agent for $0/yr at the cost of publishing your residential street address in permanent public Secretary of State records. If you form out-of-state or live outside the United States, state law requires appointing a commercial Registered Agent with a physical in-state office ($119–$125/yr typical renewal).',
+  },
+];
+
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+  })),
+};
+
+const jsonLd = [...buildHomeJsonLd(), faqJsonLd];
+---
+
+<BaseLayout
+  title="2026 50-State LLC 5-Year Cost Ledger | LLC Fee Ledger"
+  description="Audit true 5-year US LLC filing fees, Delaware HB 400's $400/yr tax, California's $800 FTB floor, and Foreign Qualification Traps across all 50 states + D.C."
+  canonical={`${SITE.url}/`}
+  hreflangLinks={buildHreflang('/', '/es/')}
+  jsonLd={jsonLd}
+>
+  <div class="app-shell py-6 sm:py-7 space-y-12">
+    <!-- Above-the-Fold Editorial Masthead + Vault Engine -->
+    <section id="vault" data-track-sec="vault-hero">
+      <div class="hero-banner">
+        <div class="space-y-2 max-w-2xl">
+          <div class="font-mono text-[11px] tracking-[0.14em] uppercase" style="color:var(--gold)">
+            Audited {DATA_AUDIT_DATE} · All 50 US States + D.C. · Zero Signup
+          </div>
+          <h1 class="hero-headline">
+            True 5-Year <em>LLC Compliance</em> &amp; Nexus Ledger
+          </h1>
+        </div>
+        <p class="hero-caption">
+          Every figure below pulls from our {DATA_AUDIT_DATE} Secretary of State &amp; Franchise Tax audit, including <strong style="color:var(--ink-primary)">Delaware HB 400’s $400/yr LLC tax</strong>, California’s $800 FTB floor, and 51-jurisdiction Foreign Qualification rules.
+        </p>
+      </div>
+
+      <VaultEngine initialFormation="WY" initialHome="CA" />
+    </section>
+
+    <!-- 5-Year Filing Partner True Cost Table -->
+    <section data-track-sec="partner-true-cost-table" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Honest 5-Year Renewal Audit</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            5-Year Filing Partner True Cost Table (Service + RA)
+          </h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">
+            Excludes state statutory fees (identical across all providers)
+          </span>
+          <a href="/filing-services/" class="ghost-btn ghost-btn--gold">
+            Full 5-Yr Service Audit →
+          </a>
+        </div>
+      </div>
+
+      <div class="vault-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="partner-cost-table">
+            <thead>
+              <tr>
+                <th>Filing Route / Partner</th>
+                <th>Year-1 Service</th>
+                <th>Yr 2–5 RA Renewal</th>
+                <th>5-Yr True Total</th>
+                <th>Best Fit</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {partnerTrueCostRows.map((row) => (
+                <tr class={row.isDiy ? 'is-diy' : ''}>
+                  <td>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold" style="color:var(--ink-primary)">{row.name}</span>
+                      <span class={`partner-fit ${row.isDiy ? 'partner-fit--best' : ''}`}>{row.badge}</span>
+                    </div>
+                  </td>
+                  <td class="font-mono text-xs whitespace-nowrap">{row.year1Fee}</td>
+                  <td class="font-mono text-xs whitespace-nowrap">{row.renewalRate}</td>
+                  <td class="whitespace-nowrap">
+                    <div class="font-mono text-sm font-bold" style={row.isDiy ? 'color:var(--jade)' : 'color:var(--gold-bright)'}>
+                      {row.fiveYearTotal}
+                    </div>
+                    <div class="font-mono text-[10.5px]" style="color:var(--ink-dim)">{row.mathNote}</div>
+                  </td>
+                  <td class="text-xs max-w-[260px]">{row.bestFor}</td>
+                  <td class="text-right whitespace-nowrap">
+                    {row.isAffiliate ? (
+                      <a
+                        href={row.href}
+                        target="_blank"
+                        rel="sponsored nofollow noopener"
+                        class={`champagne-cta ${row.name.includes('Northwest') ? 'champagne-cta--primary' : ''}`}
+                      >
+                        {row.cta}
+                      </a>
+                    ) : (
+                      <a href={row.href} class="ghost-btn" style="padding:5px 11px;font-size:11px">
+                        {row.cta}
+                      </a>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="px-4 py-3 text-[11px] leading-relaxed" style="border-top:1px solid var(--gold-hairline-subtle);color:var(--ink-muted)">
+          <strong style="color:var(--ink-primary)">FTC Disclosure &amp; Pricing Note:</strong> "$0 LLC formation" services monetize through Year 2–5 Registered Agent renewals ($119–$199/yr). Filing directly with your Secretary of State is always $0 above statutory fees. Partner links (<code style="color:var(--gold-bright)">/api/go</code>) are affiliate links that may earn LLC Fee Ledger a commission at zero extra cost to you.
+        </div>
+      </div>
+    </section>
+
+    <!-- High-Intent LLC Strategy Hubs -->
+    <section data-track-sec="high-intent-hubs" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">High-Intent Statutory Hubs</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            Explore Anonymity, $0 Annual Reports &amp; Global Founder Rules
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {highIntentHubs.map((hub) => (
+          <a
+            href={hub.href}
+            class="vault-card p-5 flex flex-col justify-between gap-3.5 transition hover:-translate-y-0.5 no-underline"
+          >
+            <div class="space-y-2">
+              <span class="font-mono text-[10px] tracking-[0.12em] uppercase" style="color:var(--jade)">
+                {hub.eyebrow}
+              </span>
+              <h3 class="text-xl font-normal leading-snug" style="font-family:var(--font-serif);color:var(--ink-primary)">
+                {hub.title}
+              </h3>
+              <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+                {hub.desc}
+              </p>
+            </div>
+            <span class="font-mono text-[11px] font-semibold" style="color:var(--gold-bright)">
+              {hub.cta}
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 2026 8-State Benchmark Strip -->
+    <section data-track-sec="benchmark-strip" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">2026 Statutory Benchmark</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            8 Most-Compared LLC Jurisdictions (5-Year State Fees)
+          </h2>
+        </div>
+        <a href="/states/" class="ghost-btn ghost-btn--gold">
+          Rank All 51 States →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {benchmarks.map(({ state, fiveYearStatutory, year1, recurring }) => (
+          <a
+            href={`/state/${state.slug}/`}
+            class="vault-card p-4 flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 hover:border-[var(--gold-hairline-strong)] no-underline"
+          >
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-semibold tracking-wider px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold-bright)">
+                  {state.code}
+                </span>
+                <span class="font-mono text-[11px]" style="color:var(--ink-muted)">
+                  {state.incomeTax.split(' ')[0]} {state.incomeTax.includes('0%') ? 'Inc. Tax' : ''}
+                </span>
+              </div>
+              <h3 class="mt-2.5 text-lg font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+                {state.name} LLC
+              </h3>
+              <div class="mt-1 flex items-baseline gap-2">
+                <span class="font-mono text-2xl font-semibold tabular-nums" style="color:var(--gold-bright)">
+                  {fmtUsd(fiveYearStatutory)}
+                </span>
+                <span class="text-[11px]" style="color:var(--ink-dim)">5-yr statutory</span>
+              </div>
+            </div>
+
+            <div class="pt-2.5 space-y-1 text-[11px]" style="border-top:1px solid var(--gold-hairline-subtle);color:var(--ink-secondary)">
+              <div class="flex justify-between font-mono">
+                <span style="color:var(--ink-muted)">Year-1 Filing</span>
+                <span>{fmtUsd(year1)}</span>
+              </div>
+              <div class="flex justify-between font-mono">
+                <span style="color:var(--ink-muted)">Annual Burn</span>
+                <span>{fmtUsd(recurring)}/yr</span>
+              </div>
+              <div class="flex justify-between font-mono">
+                <span style="color:var(--ink-muted)">Foreign Qual</span>
+                <span>{fmtUsd(state.foreignQual)}</span>
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Top Head-to-Head Comparisons -->
+    <section data-track-sec="top-comparisons" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Decisive Head-to-Head Audits</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            Top LLC Jurisdiction Matchups
+          </h2>
+        </div>
+        <a href="/compare/" class="ghost-btn">
+          Browse All Matchups →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {comparisons.map((item) => (
+          <a
+            href={item.href}
+            class="vault-card p-5 flex flex-col justify-between gap-3.5 transition hover:-translate-y-0.5 hover:border-[var(--gold-hairline-strong)] no-underline"
+          >
+            <div class="space-y-2">
+              <span class="inline-block font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold-bright)">
+                {item.tag}
+              </span>
+              <h3 class="text-xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+                {item.title}
+              </h3>
+              <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+                {item.summary}
+              </p>
+            </div>
+            <span class="font-mono text-[11px] font-semibold" style="color:var(--gold-bright)">
+              Read Full 5-Year Verdict →
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 2026 LLC Compliance Playbooks -->
+    <section data-track-sec="compliance-playbooks" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Statutory Counsel Briefings</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            2026 LLC Compliance Playbooks
+          </h2>
+        </div>
+        <a href="/handbook/" class="ghost-btn">
+          Open Full Handbook →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {playbooks.map((pb) => (
+          <a
+            href={pb.href}
+            class="vault-card p-5 flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 hover:border-[var(--gold-hairline-strong)] no-underline"
+          >
+            <div class="space-y-2">
+              <div class="font-mono text-[10px] tracking-[0.12em] uppercase" style="color:var(--jade)">
+                {pb.eyebrow}
+              </div>
+              <h3 class="text-xl font-normal leading-snug" style="font-family:var(--font-serif);color:var(--ink-primary)">
+                {pb.title}
+              </h3>
+              <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+                {pb.desc}
+              </p>
+            </div>
+            <span class="font-mono text-[11px] font-semibold" style="color:var(--gold-bright)">
+              Open Playbook →
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Decisive Statutory FAQ -->
+    <section data-track-sec="faq" class="space-y-4">
+      <div class="pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Direct Statutory Answers</span>
+        <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+          2026 LLC Fee &amp; Nexus FAQ
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        {faqs.map((item, idx) => (
+          <details class="vault-card p-5 group" open={idx === 0}>
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-4">
+              <h3 class="text-base sm:text-lg font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+                {item.q}
+              </h3>
+              <span class="font-mono text-xs shrink-0" style="color:var(--gold-bright)">+</span>
+            </summary>
+            <p class="mt-3 pt-3 text-xs sm:text-[13px] leading-relaxed" style="border-top:1px solid var(--gold-hairline-subtle);color:var(--ink-secondary)">
+              {item.a}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <!-- Email Your 2026 Ledger Snapshot (Syncs Live With Vault Scenario) -->
+    <section data-track-sec="home-email-capture">
+      <LedgerEmailCapture
+        contextTitle="2026 50-State LLC 5-Year Cost Ledger & Filing Checklist"
+      />
+    </section>
+
+    <!-- 2026-Q2 Statutory Verification Changelog -->
+    <section data-track-sec="statutory-changelog">
+      <div class="vault-card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-2 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+          <div>
+            <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--jade)">
+              Verified Legislative Updates · {DATA_AUDIT_DATE}
+            </span>
+            <h2 class="text-xl sm:text-2xl font-normal mt-0.5" style="color:var(--ink-primary)">
+              2026-Q2 Statutory Verification Changelog
+            </h2>
+          </div>
+          <a href="/states/" class="font-mono text-[11px] hover:underline" style="color:var(--gold-bright)">
+            Inspect All 51 Schedules →
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {statutoryChangelog.map((item) => (
+            <a
+              href={item.href}
+              class="rounded-xl p-3.5 flex flex-col gap-1.5 transition hover:-translate-y-0.5 no-underline"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)"
+            >
+              <div class="flex items-center justify-between gap-2 font-mono text-[10.5px]">
+                <span class="px-2 py-0.5 rounded font-semibold" style="background:var(--gold-glow);color:var(--gold-bright)">
+                  {item.date} · {item.code}
+                </span>
+                <span style="color:var(--gold)">View State Ledger →</span>
+              </div>
+              <div class="font-mono text-xs sm:text-[13px] font-semibold" style="color:var(--ink-primary)">
+                {item.statute}
+              </div>
+              <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">
+                {item.detail}
+              </p>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Verified Official .gov Sources Strip -->
+    <section data-track-sec="verified-gov-sources" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 pb-3" style="border-bottom:1px solid var(--gold-hairline-subtle)">
+        <div>
+          <span class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Primary Statutory Citations</span>
+          <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="color:var(--ink-primary)">
+            Verified Official 2026 .gov Sources
+          </h2>
+        </div>
+        <span class="font-mono text-[11px]" style="color:var(--jade)">
+          Direct Secretary of State &amp; IRS Citations · Audited {DATA_AUDIT_DATE}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {verifiedGovSources.map((src) => (
+          <a
+            href={src.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="vault-card p-4 flex flex-col justify-between gap-2.5 transition hover:-translate-y-0.5 no-underline"
+          >
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded" style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)">
+                  {src.code} · .gov
+                </span>
+                <span class="font-mono text-[10.5px] truncate" style="color:var(--gold-bright)">
+                  {src.domain} ↗
+                </span>
+              </div>
+              <div class="text-sm font-semibold" style="color:var(--ink-primary)">
+                {src.title}
+              </div>
+              <p class="text-[11.5px] leading-relaxed" style="color:var(--ink-muted)">
+                {src.statute}
+              </p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Free Embed Callout -->
+    <section data-track-sec="embed-callout" class="vault-card vault-card--hero p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+      <div class="space-y-1.5 max-w-2xl">
+        <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">
+          Free Embeddable Calculator · Zero Paywall
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="color:var(--ink-primary)">
+          Embed the Live 50-State LLC Cost Ledger on Your Site
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          CPAs, founder newsletters, and incorporation blogs can embed our 2026 statutory calculator with one responsive <code style="color:var(--gold-bright)">&lt;iframe&gt;</code> tag. Automatic Delaware HB 400 and California FTB updates included.
+        </p>
+      </div>
+      <div class="shrink-0 flex items-center gap-3">
+        <a href="/embed/" class="champagne-cta champagne-cta--primary" style="padding:10px 18px;font-size:12.5px">
+          Get Free Embed Code →
+        </a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

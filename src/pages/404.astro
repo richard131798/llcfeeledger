@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+---
+<BaseLayout title={`Page Not Found | ${SITE.name}`} noindex={true} pageType="404">
+  <section class="mx-auto max-w-2xl px-4 py-24 text-center space-y-5">
+    <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em]" style="color:var(--gold)">Error 404 · Missing Folio</p>
+    <h1 class="font-serif text-4xl sm:text-5xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+      Ledger Entry Not Found
+    </h1>
+    <p class="text-sm max-w-md mx-auto leading-relaxed" style="color:var(--ink-muted)">
+      The jurisdiction dossier or comparison page you requested moved or does not exist. Jump back to the 5-year vault or browse all 51 US jurisdictions below.
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+      <a
+        href={SITE.primaryCtaHref}
+        class="champagne-cta champagne-cta--primary"
+        style="padding:11px 20px;font-size:13.5px;border-radius:10px"
+      >
+        {SITE.primaryCtaLabel}
+      </a>
+      <a
+        href="/states/"
+        class="inline-flex items-center rounded-lg px-5 py-2.5 text-sm font-semibold transition"
+        style="background:var(--bg-velvet);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+      >
+        Browse All 51 States
+      </a>
+    </div>
+  </section>
+  <script is:inline>
+    (function () {
+      try {
+        var n = Number(sessionStorage.getItem('_404_cnt') || '0');
+        if (n >= 5) return;
+        sessionStorage.setItem('_404_cnt', String(n + 1));
+      } catch (e) {}
+      fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ type: 'not_found', path: location.pathname }) }).catch(function () {});
+    })();
+  </script>
+</BaseLayout>

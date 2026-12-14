@@ -1,0 +1,643 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LedgerEmailCapture from '../../components/LedgerEmailCapture.astro';
+import { SITE } from '../../config/site';
+import {
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  rankAll51States,
+  fmtUsd,
+} from '../../data/states';
+import { AFFILIATE_PARTNERS } from '../../data/affiliates';
+import { buildHreflang } from '../../lib/i18n-es';
+
+const statutoryRanked = rankAll51States(false, 100000);
+const raRanked = rankAll51States(true, 100000);
+const raMap = new Map(raRanked.map((r) => [r.state.code, r]));
+
+const ZERO_INCOME_TAX = new Set(['AK', 'FL', 'NV', 'NH', 'SD', 'TN', 'TX', 'WA', 'WY']);
+
+const rows = statutoryRanked.map((item, idx) => {
+  const s = item.state;
+  const ra = raMap.get(s.code)!;
+  const zeroAnnual = s.annual === 0 && s.minTax === 0;
+  const anon = s.privacy >= 4;
+  const zeroIncome = ZERO_INCOME_TAX.has(s.code);
+  const highForeign = s.foreignQual >= 200;
+  return {
+    rank: idx + 1,
+    code: s.code,
+    slug: s.slug,
+    name: s.name,
+    filing: s.filing,
+    pubFee: s.pubFee,
+    annual: s.annual,
+    minTax: s.minTax,
+    foreignQual: s.foreignQual,
+    privacy: s.privacy,
+    reportCadence: s.reportCadence,
+    incomeTax: s.incomeTax,
+    statY1: item.year1Cash,
+    statBurn: item.annualBurn,
+    stat5Yr: item.fiveYearTotal,
+    raY1: ra.year1Cash,
+    raBurn: ra.annualBurn,
+    ra5Yr: ra.fiveYearTotal,
+    zeroAnnual,
+    anon,
+    zeroIncome,
+    highForeign,
+  };
+});
+
+const cheapest = rows[0];
+const costliest = rows[rows.length - 1];
+const zeroAnnualCount = rows.filter((r) => r.zeroAnnual).length;
+const anonCount = rows.filter((r) => r.anon).length;
+const highTrapCount = rows.filter((r) => r.highForeign).length;
+
+const directoryPartners = ['northwest', 'bizee', 'zenbusiness']
+  .map((slug) => AFFILIATE_PARTNERS.find((p) => p.slug === slug))
+  .filter((p): p is (typeof AFFILIATE_PARTNERS)[number] => Boolean(p));
+
+const quickHubs = [
+  {
+    href: '/anonymous-llc-states/',
+    eyebrow: `${anonCount} High-Privacy Jurisdictions`,
+    title: 'Anonymous LLC States (2026)',
+    desc: 'Compare New Mexico ($50/5yr), Wyoming ($340/5yr), Nevada ($1,825/5yr), and Delaware ($2,110/5yr) where member names stay off public Secretary of State filings.',
+    cta: 'Inspect Privacy Ledger →',
+  },
+  {
+    href: '/zero-annual-report-llc-states/',
+    eyebrow: `${zeroAnnualCount} Zero-Recurring States`,
+    title: '$0 Annual Report LLC States',
+    desc: 'Every state charging $0 in annual reports and $0 minimum franchise tax — including New Mexico ($50), Missouri ($50), Mississippi ($50), Ohio ($99), and Texas ($300).',
+    cta: 'View $0 Renewal List →',
+  },
+  {
+    href: '/non-us-founder-llc/',
+    eyebrow: 'Zero Domestic Nexus Playbook',
+    title: 'Non-US Founder LLC Hub',
+    desc: 'International founders with no US office or W-2 staff avoid Foreign Qualification completely — paying $675 (NM) or $965 (WY) over 5 years including RA, plus IRS Form 5472 rules.',
+    cta: 'Compare Non-US Hubs →',
+  },
+];
+
+const directoryFaqs = [
+  {
+    q: 'Why does a $40 filing fee state like Kentucky rank worse than Wyoming over 5 years?',
+    a: 'Headline Year-1 tables hide recurring minimum taxes. Kentucky charges $40 to file Articles of Organization but enforces a mandatory $175/yr Limited Liability Entity Tax (LLET) plus $15/yr annual reports, pushing 5-year domestic outlay to $975. Wyoming costs $100 upfront and $60/yr in license tax, totaling just $340 over 5 years — saving $635.',
+  },
+  {
+    q: 'Can I pick #1 New Mexico ($50) or Wyoming ($340) if I live in California or Texas?',
+    a: 'No. Managing an active LLC from your home state creates physical nexus there. Forming in New Mexico or Wyoming does not exempt you from California’s $800/yr FTB tax or Texas’s $750 Foreign Qualification fee — it forces you to register as a Foreign LLC and pay both states plus duplicate Registered Agents.',
+  },
+  {
+    q: 'What is included in the 5-Year Total column in this 51-jurisdiction directory?',
+    a: 'Each 5-Year Total sums Year-1 statutory formation filing fees, mandatory newspaper publication costs (New York, Arizona, Nebraska), 4 renewal cycles of annual or biennial reports, and 5 full years of mandatory minimum LLC franchise or privilege taxes at $100,000 annual revenue. Switching the toggle adds a $125/yr commercial Registered Agent ($625 over 5 years).',
+  },
+];
+
+const pageTitle = '2026 LLC Fees by State: All 51 US Jurisdictions Ranked';
+const pageDesc = 'Compare 2026 5-year statutory LLC fees, annual reports, minimum franchise taxes, and Foreign Qualification costs across all 50 US states plus D.C.';
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: '51-State Fee Directory', item: `${SITE.url}/states/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: directoryFaqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/states/`}
+  hreflangLinks={buildHreflang('/states/', '/es/estados/')}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: '5-Year Fee Vault', desc: 'Model your exact home vs. out-of-state Foreign Qualification cost.', href: '/#vault', label: 'Open Vault →' },
+    { title: 'Head-to-Head Comparisons', desc: '16 direct state showdowns including WY vs DE and CA vs WY.', href: '/compare/', label: 'View 16 Audits →' },
+    { title: 'Cheapest States Playbook', desc: 'Why $40 filing fees hide $175/yr taxes and how to choose cleanly.', href: '/handbook/cheapest-states-to-form-and-maintain-llc-5-year-ranking/', label: 'Read Playbook →' },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero Header -->
+    <section data-track-sec="states-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-6 sm:pt-12">
+      <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/" class="hover:underline" style="color:var(--gold)">Home</a>
+        <span>/</span>
+        <span>51-State Fee Directory</span>
+      </nav>
+
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b" style="border-color:var(--gold-hairline)">
+        <div class="max-w-3xl space-y-3">
+          <div class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em]" style="color:var(--gold)">
+            <span>{DATA_AUDIT_DATE} Statutory Audit</span>
+            <span style="color:var(--gold-hairline-strong)">•</span>
+            <span>50 States + District of Columbia</span>
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            2026 LLC Cost Directory: All 51 US Jurisdictions Ranked by 5-Year Outlay
+          </h1>
+          <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-secondary)">
+            Audited in {DATA_AUDIT_DATE} directly against state Secretary of State and Revenue schedules and sorted by real 5-year domestic cash cost (Year-1 filing + publication + 4 renewal years + 5 years of minimum franchise taxes at $100k revenue) — never deceptive Year-1 headline fees. New Mexico, Missouri, and Mississippi tie at <strong class="font-mono" style="color:var(--jade)">{fmtUsd(cheapest.stat5Yr)}</strong>; Delaware jumped to <strong class="font-mono" style="color:var(--amber)">$2,110</strong> under HB 400; California anchors the floor at <strong class="font-mono" style="color:var(--amber)">{fmtUsd(costliest.stat5Yr)}</strong>.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">#1 Cheapest (5-Yr)</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--jade)">{fmtUsd(cheapest.stat5Yr)} <span class="text-xs font-normal">NM/MO/MS</span></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">$0 Annual Fee</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--gold)">{zeroAnnualCount} <span class="text-xs font-normal">States</span></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Foreign Trap ≥$200</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--amber)">{highTrapCount} <span class="text-xs font-normal">States</span></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color:var(--ink-muted)">Costliest Floor</div>
+            <div class="font-mono text-lg font-semibold mt-0.5" style="color:var(--amber)">{fmtUsd(costliest.stat5Yr)} <span class="text-xs font-normal">{costliest.code}</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Card Quick-Filter Hub Strip -->
+    <section data-track-sec="states-quick-hubs" class="mx-auto max-w-6xl px-4 sm:px-6 pb-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        {quickHubs.map((hub) => (
+          <a
+            href={hub.href}
+            class="dir-card-link rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 transition"
+            style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+          >
+            <div class="space-y-1.5">
+              <div class="font-mono text-[10px] uppercase tracking-[0.14em]" style="color:var(--gold)">{hub.eyebrow}</div>
+              <div class="text-lg font-normal leading-snug" style="font-family:var(--font-serif);color:var(--ink-primary)">{hub.title}</div>
+              <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">{hub.desc}</p>
+            </div>
+            <div class="font-mono text-xs font-semibold" style="color:var(--gold)">{hub.cta}</div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Controls Bar -->
+    <section data-track-sec="states-controls" class="mx-auto max-w-6xl px-4 sm:px-6 pb-4">
+      <div class="rounded-2xl p-4 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="flex flex-col md:flex-row gap-3 md:items-center justify-between">
+          <!-- Search -->
+          <div class="relative flex-1 max-w-md">
+            <label for="state-search-input" class="sr-only">Search state by name or code</label>
+            <input
+              id="state-search-input"
+              name="state_search"
+              type="search"
+              placeholder="Filter by state name or code (e.g., Wyoming, TX, CA)..."
+              autocomplete="off"
+              class="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--ink-primary)"
+            />
+          </div>
+
+          <!-- RA Mode Toggle -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-[11px] uppercase tracking-wider" style="color:var(--ink-muted)">Cost Basis:</span>
+            <div class="inline-flex rounded-xl p-1 gap-1" style="background:var(--bg-recess);border:1px solid var(--gold-hairline)" role="group" aria-label="Registered Agent cost toggle">
+              <button
+                type="button"
+                data-ra-mode="statutory"
+                aria-pressed="true"
+                class="ra-btn dir-toggle-btn is-active rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+              >
+                Statutory Only
+              </button>
+              <button
+                type="button"
+                data-ra-mode="ra"
+                aria-pressed="false"
+                class="ra-btn dir-toggle-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+              >
+                With ${RA_ANNUAL_FEE}/yr RA
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Pills + Sort -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Jurisdiction filters">
+            <button type="button" data-filter="all" aria-pressed="true" class="filter-pill dir-pill is-active rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              All 51
+            </button>
+            <button type="button" data-filter="zero-annual" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              $0 Annual Report ({zeroAnnualCount})
+            </button>
+            <button type="button" data-filter="anonymous" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              Anonymous Privacy ({anonCount})
+            </button>
+            <button type="button" data-filter="zero-income" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              $0 Income Tax
+            </button>
+            <button type="button" data-filter="high-trap" aria-pressed="false" class="filter-pill dir-pill rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer">
+              High Foreign Trap ≥$200
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <label for="state-sort-select" class="font-mono text-[11px] uppercase tracking-wider" style="color:var(--ink-muted)">Sort:</label>
+            <select
+              id="state-sort-select"
+              name="state_sort"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-mono outline-none cursor-pointer"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline);color:var(--ink-primary)"
+            >
+              <option value="5yr-asc">5-Year Cost: Low → High</option>
+              <option value="5yr-desc">5-Year Cost: High → Low</option>
+              <option value="y1-asc">Year-1 Cash: Low → High</option>
+              <option value="foreign-desc">Foreign Qual Fee: High → Low</option>
+              <option value="name-asc">State Name: A → Z</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono pt-1" style="color:var(--ink-muted)">
+          <span id="visible-count">Showing 51 of 51 jurisdictions</span>
+          <span id="ra-note">Showing domestic statutory fees (Self-RA = $0/yr)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 51-State Table -->
+    <section data-track-sec="states-table" class="mx-auto max-w-6xl px-4 sm:px-6 pb-10">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[780px] text-left border-collapse">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase tracking-wider border-b" style="background:var(--gold-glow);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3.5 px-4 w-14">Rank</th>
+                <th class="py-3.5 px-4">Jurisdiction</th>
+                <th class="py-3.5 px-4 text-right">Year-1 Cash</th>
+                <th class="py-3.5 px-4 text-right">Annual Burn</th>
+                <th class="py-3.5 px-4 text-right">5-Year Total</th>
+                <th class="py-3.5 px-4 text-right">Foreign Qual</th>
+                <th class="py-3.5 px-4">Cadence &amp; Min Tax</th>
+                <th class="py-3.5 px-4 text-right">Ledger</th>
+              </tr>
+            </thead>
+            <tbody id="states-tbody" class="divide-y text-sm" style="border-color:var(--gold-hairline-subtle)">
+              {rows.map((r) => (
+                <tr
+                  class="state-row dir-table-row transition"
+                  data-code={r.code}
+                  data-name={r.name.toLowerCase()}
+                  data-zero-annual={r.zeroAnnual ? '1' : '0'}
+                  data-anon={r.anon ? '1' : '0'}
+                  data-zero-income={r.zeroIncome ? '1' : '0'}
+                  data-high-trap={r.highForeign ? '1' : '0'}
+                  data-stat-y1={r.statY1}
+                  data-stat-burn={r.statBurn}
+                  data-stat-5yr={r.stat5Yr}
+                  data-ra-y1={r.raY1}
+                  data-ra-burn={r.raBurn}
+                  data-ra-5yr={r.ra5Yr}
+                  data-foreign={r.foreignQual}
+                >
+                  <td class="py-3.5 px-4 font-mono text-xs" style="color:var(--ink-muted)">#{r.rank}</td>
+                  <td class="py-3.5 px-4">
+                    <a href={`/state/${r.slug}/`} class="group inline-flex items-center gap-2 font-semibold" style="color:var(--ink-primary)">
+                      <span class="font-mono text-[11px] px-1.5 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold);border:1px solid var(--gold-hairline)">{r.code}</span>
+                      <span class="group-hover:underline">{r.name}</span>
+                    </a>
+                    <div class="mt-1 flex flex-wrap gap-1.5">
+                      {r.anon && (
+                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)">Anon {r.privacy}/5</span>
+                      )}
+                      {r.zeroIncome && (
+                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--gold-glow);color:var(--gold)">0% Tax</span>
+                      )}
+                      {r.pubFee > 0 && (
+                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)">Pub {fmtUsd(r.pubFee)}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td class="cell-y1 py-3.5 px-4 text-right font-mono" style="color:var(--ink-primary)">{fmtUsd(r.statY1)}</td>
+                  <td class="cell-burn py-3.5 px-4 text-right font-mono" style="color:var(--ink-secondary)">{fmtUsd(r.statBurn)}/yr</td>
+                  <td class="cell-5yr py-3.5 px-4 text-right font-mono font-bold" style={`color:${r.stat5Yr <= 200 ? 'var(--jade)' : r.stat5Yr >= 1000 ? 'var(--amber)' : 'var(--gold)'}`}>
+                    {fmtUsd(r.stat5Yr)}
+                  </td>
+                  <td class="py-3.5 px-4 text-right font-mono" style={`color:${r.foreignQual >= 250 ? 'var(--amber)' : 'var(--ink-secondary)'}`}>
+                    {fmtUsd(r.foreignQual)}
+                  </td>
+                  <td class="py-3.5 px-4 text-xs" style="color:var(--ink-secondary)">{r.reportCadence}</td>
+                  <td class="py-3.5 px-4 text-right">
+                    <a href={`/state/${r.slug}/`} class="font-mono text-xs font-semibold hover:underline whitespace-nowrap" style="color:var(--gold)">
+                      Audit →
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div id="empty-state" class="hidden p-8 text-center text-sm" style="color:var(--ink-muted)">
+          No jurisdictions match your current filter. Try resetting to <strong>All 51</strong>.
+        </div>
+      </div>
+    </section>
+
+    <!-- 2026 Partner Conversion Strip -->
+    <section data-track-sec="states-partners" class="mx-auto max-w-6xl px-4 sm:px-6 pb-10">
+      <div class="rounded-2xl p-5 sm:p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3 border-b" style="border-color:var(--gold-hairline-subtle)">
+          <div>
+            <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">2026 Filing Partners</div>
+            <h2 class="text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              Compare Commercial Filing &amp; Registered Agent Partners
+            </h2>
+          </div>
+          <a href="/#vault" class="font-mono text-xs font-semibold hover:underline" style="color:var(--gold)">
+            Run custom 5-yr vault math →
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {directoryPartners.map((partner, idx) => (
+            <div
+              class="rounded-xl p-4 flex flex-col justify-between gap-4"
+              style={idx === 0
+                ? 'background:var(--gold-glow);border:1px solid var(--gold-hairline-strong)'
+                : 'background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)'}
+            >
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded" style="background:var(--jade-bg);color:var(--jade);border:1px solid var(--jade-border)">
+                    {partner.badge}
+                  </span>
+                  <span class="font-mono text-[11px]" style="color:var(--ink-muted)">{partner.raRenewalYearly > 0 ? `$${partner.raRenewalYearly}/yr RA` : '$0/mo'}</span>
+                </div>
+                <div class="text-base font-semibold" style="color:var(--ink-primary)">{partner.name}</div>
+                <div class="font-mono text-[11px]" style="color:var(--gold)">{partner.priceHint}</div>
+                <p class="text-xs leading-relaxed" style="color:var(--ink-secondary)">{partner.desc}</p>
+              </div>
+              <a
+                href={`/api/go?p=${partner.slug}&pos=states_dir`}
+                rel="sponsored nofollow noopener"
+                target="_blank"
+                class={idx === 0 ? 'champagne-cta champagne-cta--primary w-full py-2.5 text-xs' : 'champagne-cta w-full py-2.5 text-xs'}
+              >
+                {partner.ctaLabel}
+              </a>
+            </div>
+          ))}
+        </div>
+
+        <p class="text-[11px] font-mono leading-relaxed" style="color:var(--ink-muted)">
+          FTC Affiliate Disclosure: Links marked sponsored route through tracked partner referrals and may earn LLC Fee Ledger a commission at zero extra cost to you. Statutory Secretary of State fees are identical when filing directly with each state agency.
+        </p>
+      </div>
+    </section>
+
+    <!-- How to Read This 51-Jurisdiction Statutory Ledger + When to Walk Away -->
+    <section data-track-sec="states-methodology" class="mx-auto max-w-6xl px-4 sm:px-6 pb-10 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 rounded-2xl p-5 sm:p-6 space-y-3" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Audit Methodology</div>
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          How to Read This 51-Jurisdiction Statutory Ledger
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+          Every row is computed from one canonical 2026 statutory ledger rather than marketing headline prices. Use these four checks before picking a formation state:
+        </p>
+        <ul class="space-y-2.5 text-xs sm:text-sm leading-relaxed list-disc pl-5" style="color:var(--ink-secondary)">
+          <li>
+            <strong style="color:var(--ink-primary)">Check 5-Year Outlay, Not Day-1 Filing Fees:</strong> Kentucky ($40 filing) and Arkansas ($45 filing) rank in the expensive bottom half once their mandatory $175/yr LLET and $150/yr franchise tax compound across 5 years ($975 and $795).
+          </li>
+          <li>
+            <strong style="color:var(--ink-primary)">Audit Foreign Qualification Before Going Out-of-State:</strong> {highTrapCount} jurisdictions charge $200 to $750 just to qualify an out-of-state LLC — led by Texas ($750), South Dakota ($750), Massachusetts ($500), Nevada ($425), and Oklahoma ($300).
+          </li>
+          <li>
+            <strong style="color:var(--ink-primary)">Factor Mandatory Publication &amp; Minimum Entity Taxes:</strong> New York’s Section 206 newspaper publication (~$450 via Albany RA, $1,400+ in Manhattan), California’s $800/yr FTB floor, and Delaware HB 400’s $400/yr flat tax apply regardless of profit.
+          </li>
+          <li>
+            <strong style="color:var(--ink-primary)">Toggle Commercial RA for True Non-Resident Cash:</strong> US residents forming domestically can serve as their own Registered Agent for $0/yr; out-of-state and international founders legally must budget $125/yr ($625 over 5 years) per state.
+          </li>
+        </ul>
+      </div>
+
+      <div class="lg:col-span-5 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="space-y-2.5">
+          <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--amber)">Who Should Skip Out-of-State Filing</div>
+          <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            When to Walk Away From the Top of This Table
+          </h2>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+            If you physically live in California ($4,130), Massachusetts ($2,500), New York ($918), or Texas ($300), forming in #1 New Mexico ($50) or Wyoming ($340) does NOT bypass your home state — it triggers Foreign Qualification and forces you to pay BOTH states. Only non-US founders with zero US physical nexus or passive multi-state holding companies can pick freely from the top of this table.
+          </p>
+        </div>
+        <a
+          href="/#vault"
+          class="champagne-cta champagne-cta--primary w-full py-3 text-xs sm:text-sm"
+        >
+          Test Your Home State in 5-Year Vault →
+        </a>
+      </div>
+    </section>
+
+    <!-- Visible 3-Question FAQ Block -->
+    <section data-track-sec="states-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-10">
+      <div class="rounded-2xl p-5 sm:p-7 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          51-State LLC Fee Directory FAQ (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {directoryFaqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Resend Email Ledger Capture -->
+    <section data-track-sec="states-email-capture" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14">
+      <LedgerEmailCapture
+        contextTitle="2026 51-State LLC Fee Directory & 5-Year Ranking"
+        contextUrl={`${SITE.url}/states/`}
+        compact={true}
+      />
+    </section>
+  </div>
+
+  <style>
+    .dir-card-link:hover {
+      border-color: var(--gold-hairline-strong) !important;
+      background: var(--bg-velvet-hover) !important;
+    }
+    .dir-table-row:hover {
+      background: var(--bg-velvet-hover);
+    }
+    .dir-toggle-btn {
+      background: transparent;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+    }
+    .dir-toggle-btn:hover {
+      color: var(--ink-primary);
+    }
+    .dir-toggle-btn.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+      border-color: var(--gold);
+    }
+    .dir-pill {
+      background: var(--bg-recess);
+      color: var(--ink-primary);
+      border: 1px solid var(--gold-hairline);
+    }
+    .dir-pill:hover {
+      border-color: var(--gold-hairline-strong);
+      background: var(--gold-glow);
+    }
+    .dir-pill.is-active {
+      background: var(--gold);
+      color: var(--accent-ink);
+      border-color: var(--gold);
+    }
+    :global(html[data-theme="light"]) .dir-toggle-btn.is-active,
+    :global(html[data-theme="light"]) .dir-pill.is-active {
+      color: #FFFFFF;
+    }
+  </style>
+
+  <script is:inline>
+    (function () {
+      var tbody = document.getElementById('states-tbody');
+      var searchInput = document.getElementById('state-search-input');
+      var sortSelect = document.getElementById('state-sort-select');
+      var countEl = document.getElementById('visible-count');
+      var raNoteEl = document.getElementById('ra-note');
+      var emptyEl = document.getElementById('empty-state');
+      var filterBtns = Array.prototype.slice.call(document.querySelectorAll('.filter-pill'));
+      var raBtns = Array.prototype.slice.call(document.querySelectorAll('.ra-btn'));
+      var rows = Array.prototype.slice.call(tbody ? tbody.querySelectorAll('tr.state-row') : []);
+
+      var activeFilter = 'all';
+      var raMode = 'statutory';
+
+      function fmt(n) {
+        var r = Math.round(Number(n) || 0);
+        return (r < 0 ? '-$' : '$') + Math.abs(r).toLocaleString('en-US');
+      }
+
+      function applyAll() {
+        var q = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+        var sortBy = sortSelect ? sortSelect.value : '5yr-asc';
+
+        rows.sort(function (a, b) {
+          var a5 = Number(raMode === 'ra' ? a.dataset.ra5yr : a.dataset.stat5yr);
+          var b5 = Number(raMode === 'ra' ? b.dataset.ra5yr : b.dataset.stat5yr);
+          var ay = Number(raMode === 'ra' ? a.dataset.raY1 : a.dataset.statY1);
+          var by = Number(raMode === 'ra' ? b.dataset.raY1 : b.dataset.statY1);
+          var af = Number(a.dataset.foreign);
+          var bf = Number(b.dataset.foreign);
+          if (sortBy === '5yr-asc') return a5 - b5 || ay - by;
+          if (sortBy === '5yr-desc') return b5 - a5 || by - ay;
+          if (sortBy === 'y1-asc') return ay - by || a5 - b5;
+          if (sortBy === 'foreign-desc') return bf - af || b5 - a5;
+          return (a.dataset.name || '').localeCompare(b.dataset.name || '');
+        });
+
+        var visible = 0;
+        rows.forEach(function (tr) {
+          tbody.appendChild(tr);
+
+          var y1 = Number(raMode === 'ra' ? tr.dataset.raY1 : tr.dataset.statY1);
+          var burn = Number(raMode === 'ra' ? tr.dataset.raBurn : tr.dataset.statBurn);
+          var tot = Number(raMode === 'ra' ? tr.dataset.ra5yr : tr.dataset.stat5yr);
+          var cY1 = tr.querySelector('.cell-y1');
+          var cBurn = tr.querySelector('.cell-burn');
+          var c5 = tr.querySelector('.cell-5yr');
+          if (cY1) cY1.textContent = fmt(y1);
+          if (cBurn) cBurn.textContent = fmt(burn) + '/yr';
+          if (c5) {
+            c5.textContent = fmt(tot);
+            var thresholdLow = raMode === 'ra' ? 825 : 200;
+            var thresholdHigh = raMode === 'ra' ? 1625 : 1000;
+            c5.style.color = tot <= thresholdLow ? 'var(--jade)' : tot >= thresholdHigh ? 'var(--amber)' : 'var(--gold)';
+          }
+
+          var matchFilter = true;
+          if (activeFilter === 'zero-annual') matchFilter = tr.dataset.zeroAnnual === '1';
+          else if (activeFilter === 'anonymous') matchFilter = tr.dataset.anon === '1';
+          else if (activeFilter === 'zero-income') matchFilter = tr.dataset.zeroIncome === '1';
+          else if (activeFilter === 'high-trap') matchFilter = tr.dataset.highTrap === '1';
+
+          var matchSearch = !q || (tr.dataset.name || '').indexOf(q) !== -1 || (tr.dataset.code || '').toLowerCase().indexOf(q) !== -1;
+
+          if (matchFilter && matchSearch) {
+            tr.style.display = '';
+            visible++;
+          } else {
+            tr.style.display = 'none';
+          }
+        });
+
+        if (countEl) countEl.textContent = 'Showing ' + visible + ' of 51 jurisdictions';
+        if (raNoteEl) {
+          raNoteEl.textContent =
+            raMode === 'ra'
+              ? 'Includes $125/yr commercial Registered Agent ($625 over 5 years)'
+              : 'Showing domestic statutory fees (Self-RA = $0/yr)';
+        }
+        if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
+      }
+
+      filterBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeFilter = btn.dataset.filter || 'all';
+          filterBtns.forEach(function (b) {
+            var active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.classList.toggle('is-active', active);
+          });
+          applyAll();
+        });
+      });
+
+      raBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          raMode = btn.dataset.raMode || 'statutory';
+          raBtns.forEach(function (b) {
+            var active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.classList.toggle('is-active', active);
+          });
+          applyAll();
+        });
+      });
+
+      if (searchInput) searchInput.addEventListener('input', applyAll);
+      if (sortSelect) sortSelect.addEventListener('change', applyAll);
+    })();
+  </script>
+</BaseLayout>

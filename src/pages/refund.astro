@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+const effectiveDate = 'December 1, 2026';
+---
+<BaseLayout
+  title={`Affiliate Disclosure & Refund Policy | ${SITE.name}`}
+  description={`FTC affiliate disclosure, editorial independence statement, and third-party vendor refund policy for ${SITE.name}.`}
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8 text-[15px] leading-relaxed" style="color:var(--ink-secondary)">
+    <header class="border-b pb-6 space-y-2" style="border-color:var(--gold-hairline)">
+      <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.18em]" style="color:var(--gold)">
+        FTC Disclosure &amp; Reader Protection
+      </p>
+      <h1 class="font-serif text-4xl sm:text-5xl font-normal tracking-tight" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        Affiliate Disclosure &amp; Refund Policy
+      </h1>
+      <p class="font-mono text-xs" style="color:var(--ink-muted)">
+        Effective Date: {effectiveDate} · Applies to {SITE.name} ({SITE.domain})
+      </p>
+    </header>
+
+    <section class="rounded-xl p-5 sm:p-6 space-y-3" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline-strong)">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        1. FTC Material Connection Disclosure
+      </h2>
+      <p>
+        In accordance with the U.S. Federal Trade Commission (FTC) Endorsement Guides (16 CFR Part 255), please assume that outbound commercial links to LLC formation services, commercial Registered Agents, and business banking platforms — including Northwest Registered Agent, ZenBusiness, Bizee (Incfile), Stripe Atlas, and Mercury — are tracked affiliate links routed through <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">/api/go</code> with <code class="rounded px-1.5 py-0.5 font-mono text-xs" style="background:var(--gold-glow);color:var(--gold)">rel="sponsored nofollow noopener"</code>.
+      </p>
+      <p>
+        If you click a partner link and open an account or file an LLC through that provider, {SITE.name} may receive a referral commission at <strong style="color:var(--ink-primary)">zero extra cost to you</strong>. This reader-supported model keeps every 5-year fee calculator, 51-jurisdiction statutory ledger, and comparison handbook 100% free.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        2. How We Keep Our Math Independent
+      </h2>
+      <p>
+        Affiliate partnerships never influence our statutory fee tables, Foreign Qualification Trap alerts, or "Who Should Skip" recommendations. Whenever filing directly on your own state Secretary of State portal saves money — or whenever an out-of-state Delaware or Wyoming LLC would burn extra cash via dual-state registration — our ledger explicitly flags the cheaper path.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        3. Free-to-Use Service &amp; Third-Party Refunds
+      </h2>
+      <p>
+        {SITE.name} does not bill visitors directly, sell subscriptions, or collect payment card data on <strong style="color:var(--ink-primary)">{SITE.domain}</strong>. Therefore, no cancellation or direct refund request is required for using {SITE.name}.
+      </p>
+      <p>
+        If you purchase an LLC formation package, Registered Agent renewal, or add-on service from a third-party provider linked on our site, billing, cancellations, state fee refunds (which are typically non-refundable once submitted to a Secretary of State), and service guarantees are governed exclusively by that vendor's published refund policy.
+      </p>
+    </section>
+
+    <section class="space-y-3 border-t pt-4" style="border-color:var(--gold-hairline-subtle)">
+      <h2 class="font-serif text-2xl" style="font-family:var(--font-serif);color:var(--ink-primary)">
+        4. Statutory Non-Legal-Advice Notice &amp; Contact
+      </h2>
+      <p>
+        All fee models and partner summaries on {SITE.name} are provided for informational comparison only and do not constitute legal or tax advice. For disclosure questions, broken partner links, or fee corrections, email{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline underline-offset-4" style="color:var(--gold)">{SITE.email}</a>{' '}
+        or review our{' '}
+        <a href="/terms/" class="font-semibold underline underline-offset-4" style="color:var(--gold)">Terms of Service</a>.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

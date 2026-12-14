@@ -1,0 +1,509 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LedgerEmailCapture from '../../components/LedgerEmailCapture.astro';
+import { SITE } from '../../config/site';
+import {
+  DATA_AUDIT_DATE,
+  RA_ANNUAL_FEE,
+  getOfficialSource,
+  fmtUsd,
+} from '../../data/states';
+import {
+  ALL_COMPUTED_COMPARISONS,
+  type ComputedComparison,
+} from '../../data/comparisons';
+
+export function getStaticPaths() {
+  return ALL_COMPUTED_COMPARISONS.map((comparison) => ({
+    params: { slug: comparison.slug },
+    props: { comparison },
+  }));
+}
+
+interface Props {
+  comparison: ComputedComparison;
+}
+
+const { comparison: c } = Astro.props;
+const isTrap = c.scenarioType === 'home-vs-foreign-trap';
+
+// Strict 49–60 raw HTML char title (avoid '&' since '&amp;' adds 4 chars)
+const cmpTitleCandidates = [
+  `${c.recordA.name} vs ${c.recordB.name} LLC (2026): 5-Yr Statutory Audit`,
+  `${c.recordA.name} vs ${c.recordB.name} LLC (2026): 5-Yr Cost Audit`,
+  `${c.recordA.name} vs ${c.recordB.name} LLC 2026: 5-Year Cost Audit`,
+  `${c.recordA.short} vs ${c.recordB.short} LLC 2026: 5-Year Cost Audit`,
+  `${c.recordA.short} vs ${c.recordB.short} LLC 2026: 5-Yr Audit`,
+];
+const rawHtmlLen = (s: string) => s.replace(/&/g, '&amp;').length;
+const pageTitle =
+  cmpTitleCandidates.find((t) => t.length >= 49 && rawHtmlLen(t) <= 60) ||
+  cmpTitleCandidates.find((t) => rawHtmlLen(t) <= 42) ||
+  `${c.recordA.short} vs ${c.recordB.short} LLC 2026 Audit`.slice(0, 60);
+
+const winnerCtaHref = `/api/go?p=${c.winnerPartner.slug}&pos=compare`;
+const winnerBottomHref = `/api/go?p=${c.winnerPartner.slug}&pos=compare_bottom`;
+
+const sourceA = getOfficialSource(c.stateA);
+const sourceB = getOfficialSource(c.stateB);
+
+const cpaSummary = [
+  `2026 LLC COMPARISON SUMMARY: ${c.recordA.name} (${c.stateA}) vs ${c.recordB.name} (${c.stateB})`,
+  `Audited: ${DATA_AUDIT_DATE} | Scenario: ${isTrap ? `${c.homeRecord.name} Resident Foreign Trap` : 'Borderless / Non-US Formation'}`,
+  '--------------------------------------------------',
+  `Mathematical Winner: ${c.winnerState.name} (${c.winnerCode}) — Saves ${fmtUsd(c.primarySavings5Yr)} over 5 years`,
+  `${c.recordA.name} (${c.stateA}) 5-Yr Total: ${fmtUsd(c.primaryA.total)} (Yr-1: ${fmtUsd(c.primaryA.year1Cash)} | Filing: ${fmtUsd(c.recordA.filing)} | ${c.recordA.reportCadence})`,
+  `${c.recordB.name} (${c.stateB}) 5-Yr Total: ${fmtUsd(c.primaryB.total)} (Yr-1: ${fmtUsd(c.primaryB.year1Cash)} | Filing: ${fmtUsd(c.recordB.filing)} | ${c.recordB.reportCadence})`,
+  `Verdict: ${c.decisiveVerdict}`,
+  `Source: ${SITE.url}/compare/${c.slug}/`,
+].join('\n');
+
+const related = ALL_COMPUTED_COMPARISONS.filter(
+  (other) =>
+    other.slug !== c.slug &&
+    (other.stateA === c.stateA || other.stateB === c.stateA || other.stateA === c.stateB || other.stateB === c.stateB)
+).slice(0, 4);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'State Comparisons', item: `${SITE.url}/compare/` },
+      { '@type': 'ListItem', position: 3, name: `${c.recordA.short} vs ${c.recordB.short}`, item: `${SITE.url}/compare/${c.slug}/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: c.faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={c.metaDesc}
+  canonical={`${SITE.url}/compare/${c.slug}/`}
+  jsonLd={jsonLd}
+  nextSteps={[
+    { title: 'Customize in 5-Year Vault', desc: 'Adjust annual revenue, RA preference, and home state live.', href: c.vaultHref, label: 'Open Vault →' },
+    { title: `${c.recordA.short} Full State Ledger`, desc: `Deep audit of ${c.recordA.name} statutory fees and due dates.`, href: `/state/${c.recordA.slug}/`, label: `${c.recordA.short} Ledger →` },
+    { title: `${c.recordB.short} Full State Ledger`, desc: `Deep audit of ${c.recordB.name} statutory fees and due dates.`, href: `/state/${c.recordB.slug}/`, label: `${c.recordB.short} Ledger →` },
+  ]}
+>
+  <div class="mc-shell min-h-screen" style="background:var(--bg-canvas);color:var(--ink-primary)">
+    <!-- Hero + Winner-First Verdict -->
+    <section data-track-sec="compare-hero" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-8 sm:pt-12">
+      <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-mono" style="color:var(--ink-muted)">
+        <a href="/" class="hover:underline" style="color:var(--gold)">Home</a>
+        <span>/</span>
+        <a href="/compare/" class="hover:underline" style="color:var(--gold)">Comparisons</a>
+        <span>/</span>
+        <span>{c.recordA.short} vs. {c.recordB.short}</span>
+      </nav>
+
+      <div class="space-y-5 pb-8 border-b" style="border-color:var(--gold-hairline)">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">
+          <span>{DATA_AUDIT_DATE} Head-to-Head Ledger</span>
+          <span style="color:var(--gold-hairline-strong)">•</span>
+          <span>{isTrap ? `${c.homeRecord.name} Resident Foreign Trap Audit` : 'Borderless / Non-US Formation Audit'}</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08]" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          {c.headline}
+        </h1>
+
+        <!-- Winner-First Verdict Banner -->
+        <div class="rounded-2xl p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+          <div class="lg:col-span-8 space-y-2">
+            <div class="inline-flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em] font-bold" style="color:var(--jade)">
+              <span>2026 Mathematical Winner: {c.winnerState.name} ({c.winnerCode})</span>
+              <span>•</span>
+              <span>Saves {fmtUsd(c.primarySavings5Yr)} Over 5 Years</span>
+            </div>
+            <p class="text-sm sm:text-base leading-relaxed" style="color:var(--ink-primary)">
+              {c.decisiveVerdict}
+            </p>
+            {isTrap && (
+              <p class="text-xs font-mono pt-1" style="color:var(--ink-secondary)">
+                Non-US / Borderless Founder Winner: <strong style="color:var(--jade)">{c.intlWinnerState.name}</strong> ({fmtUsd(Math.min(c.intlA.total, c.intlB.total))}/5yr w/ RA — saves {fmtUsd(c.intlSavings5Yr)} vs. {c.intlWinnerCode === c.stateA ? c.recordB.short : c.recordA.short}).
+              </p>
+            )}
+          </div>
+
+          <div class="lg:col-span-4 space-y-2.5">
+            <a
+              href={winnerCtaHref}
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="champagne-cta champagne-cta--primary w-full"
+              style="padding:12px 16px;font-size:13px;border-radius:12px"
+            >
+              File {c.winnerState.short} LLC via {c.winnerPartner.name} →
+            </a>
+            <a
+              href={c.vaultHref}
+              class="w-full inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition"
+              style="background:var(--bg-recess);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+            >
+              Open {c.stateA} vs {c.stateB} in 5-Year Vault →
+            </a>
+            <button
+              type="button"
+              id="copy-cpa-summary-btn"
+              class="ghost-btn spring-press w-full justify-center"
+              style="padding:9px 14px;border-radius:12px"
+              data-cpa-summary={cpaSummary}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copy CPA Summary</span>
+            </button>
+            <p class="text-[10px] leading-snug" style="color:var(--ink-muted)">
+              Sponsored partner link: we may earn a referral fee at zero cost to you. Winner is calculated purely from 2026 statutory fees ({c.winnerPartner.priceHint}).
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Side-by-Side 5-Year Comparison Matrix -->
+    <section data-track-sec="compare-matrix" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl overflow-hidden" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color:var(--gold-hairline)">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            5-Year Statutory &amp; Legal Side-by-Side Ledger
+          </h2>
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">Modeled at $150,000 annual revenue</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[640px] text-left border-collapse text-sm">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase border-b" style="background:var(--bg-recess);border-color:var(--gold-hairline);color:var(--gold)">
+                <th class="py-3.5 px-5">Ledger Line Item</th>
+                <th class="py-3.5 px-4 text-right">
+                  {c.recordA.name} ({c.stateA}) {c.winnerCode === c.stateA ? '★' : ''}
+                </th>
+                <th class="py-3.5 px-5 text-right">
+                  {c.recordB.name} ({c.stateB}) {c.winnerCode === c.stateB ? '★' : ''}
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">Year-1 Statutory Formation Filing</td>
+                <td class="py-3 px-4 text-right font-mono">{fmtUsd(c.recordA.filing)}{c.recordA.pubFee > 0 ? ` (+${fmtUsd(c.recordA.pubFee)} pub)` : ''}</td>
+                <td class="py-3 px-5 text-right font-mono">{fmtUsd(c.recordB.filing)}{c.recordB.pubFee > 0 ? ` (+${fmtUsd(c.recordB.pubFee)} pub)` : ''}</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">Annual Report / Min Franchise Tax</td>
+                <td class="py-3 px-4 text-right font-mono text-xs">{c.recordA.reportCadence}</td>
+                <td class="py-3 px-5 text-right font-mono text-xs">{c.recordB.reportCadence}</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">5-Year Domestic Statutory (Self-RA)</td>
+                <td class="py-3 px-4 text-right font-mono font-semibold" style={`color:${c.domA_noRA.total <= c.domB_noRA.total ? 'var(--jade)' : 'var(--ink-primary)'}`}>{fmtUsd(c.domA_noRA.total)}</td>
+                <td class="py-3 px-5 text-right font-mono font-semibold" style={`color:${c.domB_noRA.total <= c.domA_noRA.total ? 'var(--jade)' : 'var(--ink-primary)'}`}>{fmtUsd(c.domB_noRA.total)}</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">5-Year Non-US / Borderless (w/ ${RA_ANNUAL_FEE} RA)</td>
+                <td class="py-3 px-4 text-right font-mono font-semibold" style={`color:${c.intlA.total <= c.intlB.total ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(c.intlA.total)}</td>
+                <td class="py-3 px-5 text-right font-mono font-semibold" style={`color:${c.intlB.total <= c.intlA.total ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(c.intlB.total)}</td>
+              </tr>
+              <tr style="background:var(--gold-glow)">
+                <td class="py-3.5 px-5 font-bold" style="color:var(--ink-primary)">
+                  {isTrap ? `5-Yr Total for ${c.homeRecord.short} Resident (w/ RA)` : '5-Yr All-In Primary Scenario (w/ RA)'}
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono font-bold text-base" style={`color:${c.winnerCode === c.stateA ? 'var(--jade)' : 'var(--amber)'}`}>
+                  {fmtUsd(c.primaryA.total)} {c.winnerCode === c.stateA ? '· WIN' : ''}
+                </td>
+                <td class="py-3.5 px-5 text-right font-mono font-bold text-base" style={`color:${c.winnerCode === c.stateB ? 'var(--jade)' : 'var(--amber)'}`}>
+                  {fmtUsd(c.primaryB.total)} {c.winnerCode === c.stateB ? '· WIN' : ''}
+                </td>
+              </tr>
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">Foreign Qualification Fee</td>
+                <td class="py-3 px-4 text-right font-mono">{fmtUsd(c.recordA.foreignQual)}</td>
+                <td class="py-3 px-5 text-right font-mono">{fmtUsd(c.recordB.foreignQual)}</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">State Personal Income Tax</td>
+                <td class="py-3 px-4 text-right text-xs">{c.recordA.incomeTax}</td>
+                <td class="py-3 px-5 text-right text-xs">{c.recordB.incomeTax}</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">Public Privacy / Asset Shield / VC Fit</td>
+                <td class="py-3 px-4 text-right font-mono text-xs">{c.recordA.privacy}/5 · {c.recordA.protection}/5 · {c.recordA.vcFit}/5</td>
+                <td class="py-3 px-5 text-right font-mono text-xs">{c.recordB.privacy}/5 · {c.recordB.protection}/5 · {c.recordB.vcFit}/5</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-5 font-medium" style="color:var(--ink-secondary)">Statutory Late Penalty</td>
+                <td class="py-3 px-4 text-right text-xs" style="color:var(--ink-muted)">{c.recordA.latePenalty}</td>
+                <td class="py-3 px-5 text-right text-xs" style="color:var(--ink-muted)">{c.recordB.latePenalty}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Foreign Qualification Trap Worked Year-by-Year Breakdown -->
+    <section data-track-sec="compare-trap-breakdown" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-5 sm:p-7 space-y-5" style="background:var(--amber-bg);border:1px solid var(--amber-border)">
+        <div class="space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">
+            {isTrap ? 'Foreign Qualification Trap Worked Breakdown' : 'Year-by-Year Cashflow & Nexus Warning'}
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            {isTrap
+              ? `Why a ${c.homeRecord.name} Resident Loses ${fmtUsd(c.primarySavings5Yr)} Forming in ${c.recordB.name}`
+              : `Year-by-Year 5-Year Outlay: ${c.recordA.name} vs. ${c.recordB.name}`}
+          </h2>
+          <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">
+            {c.trapInsight}
+          </p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[580px] text-left border-collapse text-sm">
+            <thead>
+              <tr class="font-mono text-[11px] uppercase border-b" style="border-color:var(--amber-border);color:var(--gold)">
+                <th class="py-2.5 pr-4">Year</th>
+                <th class="py-2.5 px-4 text-right">
+                  {isTrap ? `Domestic ${c.recordA.short} (w/ RA)` : `${c.recordA.short} Non-US (w/ RA)`}
+                </th>
+                <th class="py-2.5 px-4 text-right">
+                  {isTrap ? `${c.recordB.short} + ${c.homeRecord.short} Foreign Trap` : `${c.recordB.short} Non-US (w/ RA)`}
+                </th>
+                <th class="py-2.5 pl-4 text-right">Annual Spread</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y font-mono" style="border-color:var(--amber-border)">
+              {[0, 1, 2, 3, 4].map((i) => {
+                const aVal = c.primaryA.yearly[i];
+                const bVal = c.primaryB.yearly[i];
+                const diff = Math.abs(bVal - aVal);
+                return (
+                  <tr>
+                    <td class="py-2.5 pr-4 font-sans font-medium" style="color:var(--ink-primary)">Year {i + 1}</td>
+                    <td class="py-2.5 px-4 text-right" style={`color:${c.winnerCode === c.stateA ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(aVal)}</td>
+                    <td class="py-2.5 px-4 text-right" style={`color:${c.winnerCode === c.stateB ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(bVal)}</td>
+                    <td class="py-2.5 pl-4 text-right" style="color:var(--gold)">{fmtUsd(diff)}</td>
+                  </tr>
+                );
+              })}
+              <tr style="background:var(--bg-recess)">
+                <td class="py-3 pr-4 font-sans font-bold" style="color:var(--ink-primary)">5-Year Total</td>
+                <td class="py-3 px-4 text-right font-bold" style={`color:${c.winnerCode === c.stateA ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(c.primaryA.total)}</td>
+                <td class="py-3 px-4 text-right font-bold" style={`color:${c.winnerCode === c.stateB ? 'var(--jade)' : 'var(--amber)'}`}>{fmtUsd(c.primaryB.total)}</td>
+                <td class="py-3 pl-4 text-right font-bold" style="color:var(--jade)">Save {fmtUsd(c.primarySavings5Yr)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- When to Walk Away From Both States -->
+    <section data-track-sec="compare-skip" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="rounded-2xl p-5 sm:p-6 space-y-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">When to Skip {c.recordA.name}</div>
+        <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Walk Away From {c.recordA.name} If...
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{c.whoShouldSkipA}</p>
+        <a href={`/state/${c.recordA.slug}/`} class="inline-block pt-1 font-mono text-xs hover:underline" style="color:var(--gold)">
+          Inspect full {c.recordA.name} ledger →
+        </a>
+      </div>
+
+      <div class="rounded-2xl p-5 sm:p-6 space-y-2.5" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--amber)">When to Skip {c.recordB.name}</div>
+        <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Walk Away From {c.recordB.name} If...
+        </h2>
+        <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{c.whoShouldSkipB}</p>
+        <a href={`/state/${c.recordB.slug}/`} class="inline-block pt-1 font-mono text-xs hover:underline" style="color:var(--gold)">
+          Inspect full {c.recordB.name} ledger →
+        </a>
+      </div>
+    </section>
+
+    <!-- Verified Official .gov Sources Strip -->
+    <section data-track-sec="compare-sources" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-5 sm:p-6 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-[0.15em]" style="color:var(--gold)">Primary Statutory Authority · Audited {DATA_AUDIT_DATE}</div>
+            <h2 class="text-xl sm:text-2xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+              Verified Official .gov Sources ({c.recordA.short} &amp; {c.recordB.short})
+            </h2>
+          </div>
+          <span class="font-mono text-[11px]" style="color:var(--ink-muted)">Direct Secretary of State &amp; Revenue Citations</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div class="rounded-xl p-4 space-y-1.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <div class="font-mono font-semibold uppercase" style="color:var(--gold)">{c.recordA.name} ({c.stateA}) Official Portal</div>
+            <a href={sourceA.url} target="_blank" rel="noopener noreferrer" class="block text-sm font-semibold hover:underline" style="color:var(--ink-primary)">
+              {sourceA.label} ↗
+            </a>
+            <p class="leading-relaxed" style="color:var(--ink-muted)">{sourceA.statute}</p>
+            {sourceA.taxUrl && sourceA.taxLabel && (
+              <a href={sourceA.taxUrl} target="_blank" rel="noopener noreferrer" class="inline-block pt-1 font-mono hover:underline" style="color:var(--gold)">
+                {sourceA.taxLabel} ↗
+              </a>
+            )}
+          </div>
+
+          <div class="rounded-xl p-4 space-y-1.5" style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle)">
+            <div class="font-mono font-semibold uppercase" style="color:var(--gold)">{c.recordB.name} ({c.stateB}) Official Portal</div>
+            <a href={sourceB.url} target="_blank" rel="noopener noreferrer" class="block text-sm font-semibold hover:underline" style="color:var(--ink-primary)">
+              {sourceB.label} ↗
+            </a>
+            <p class="leading-relaxed" style="color:var(--ink-muted)">{sourceB.statute}</p>
+            {sourceB.taxUrl && sourceB.taxLabel && (
+              <a href={sourceB.taxUrl} target="_blank" rel="noopener noreferrer" class="inline-block pt-1 font-mono hover:underline" style="color:var(--gold)">
+                {sourceB.taxLabel} ↗
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQs -->
+    <section data-track-sec="compare-faq" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8">
+      <div class="rounded-2xl p-5 sm:p-7 space-y-4" style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)">
+        <h2 class="text-2xl sm:text-3xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          {c.recordA.short} vs. {c.recordB.short} FAQ (2026)
+        </h2>
+        <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+          {c.faqs.map((f) => (
+            <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+              <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold)">{f.q}</h3>
+              <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing Winner-First Action Card + Email Capture -->
+    <section data-track-sec="compare-closing-cta" class="mx-auto max-w-6xl px-4 sm:px-6 pb-8 space-y-6">
+      <div class="rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5" style="background:var(--jade-bg);border:1px solid var(--jade-border)">
+        <div class="space-y-1.5 max-w-2xl">
+          <div class="font-mono text-[11px] uppercase tracking-[0.15em] font-bold" style="color:var(--jade)">
+            Ready to File the 2026 Winner · {c.winnerState.name} ({c.winnerCode})
+          </div>
+          <h2 class="text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Lock In {fmtUsd(c.primarySavings5Yr)} in 5-Year Savings With {c.winnerState.name}
+          </h2>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+            Recommended partner for {c.winnerState.short}: <strong style="color:var(--ink-primary)">{c.winnerPartner.name}</strong> ({c.winnerPartner.priceHint}). {c.winnerPartner.desc}
+          </p>
+          <p class="text-[10.5px]" style="color:var(--ink-muted)">
+            FTC Disclosure: Outbound partner link via <code>/api/go</code> with <code>rel="sponsored nofollow noopener"</code>. We may earn a commission at zero cost to you; statutory state fees are identical when filing directly with {c.winnerState.sosAgency}.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+          <a
+            href={winnerBottomHref}
+            rel="sponsored nofollow noopener"
+            target="_blank"
+            class="champagne-cta champagne-cta--primary"
+            style="padding:12px 18px;font-size:13px;border-radius:12px"
+          >
+            File {c.winnerState.short} LLC via {c.winnerPartner.name} →
+          </a>
+          <a
+            href={c.vaultHref}
+            class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition"
+            style="background:var(--bg-recess);border:1px solid var(--gold-hairline-strong);color:var(--ink-primary)"
+          >
+            Test Custom Revenue in Vault →
+          </a>
+        </div>
+      </div>
+
+      <LedgerEmailCapture
+        compact={true}
+        contextTitle={`${c.recordA.short} vs ${c.recordB.short} 2026 5-Year LLC Cost Audit`}
+        contextUrl={`/compare/${c.slug}/`}
+      />
+    </section>
+
+    <!-- Related Comparisons -->
+    {related.length > 0 && (
+      <section data-track-sec="compare-related" class="mx-auto max-w-6xl px-4 sm:px-6 pb-14 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl sm:text-2xl font-normal" style="font-family:var(--font-serif);color:var(--ink-primary)">
+            Related 2026 State Comparisons
+          </h2>
+          <a href="/compare/" class="font-mono text-xs hover:underline" style="color:var(--gold)">All 16 audits →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {related.map((r) => (
+            <a
+              href={`/compare/${r.slug}/`}
+              class="rounded-xl p-4 transition space-y-1.5"
+              style="background:var(--bg-velvet);border:1px solid var(--gold-hairline)"
+            >
+              <div class="font-mono text-[10px] uppercase" style="color:var(--jade)">Winner: {r.winnerState.short}</div>
+              <div class="text-sm font-semibold leading-snug" style="color:var(--ink-primary)">{r.recordA.short} vs {r.recordB.short}</div>
+              <div class="font-mono text-xs" style="color:var(--gold)">Saves {fmtUsd(r.primarySavings5Yr)} →</div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+
+  <script is:inline>
+    (function () {
+      var cpaBtn = document.getElementById('copy-cpa-summary-btn');
+      if (!cpaBtn) return;
+      cpaBtn.addEventListener('click', function () {
+        var text = cpaBtn.getAttribute('data-cpa-summary') || '';
+        var lbl = cpaBtn.querySelector('span');
+        function markCopied() {
+          if (lbl) lbl.textContent = 'Copied CPA Summary ✓';
+          setTimeout(function () { if (lbl) lbl.textContent = 'Copy CPA Summary'; }, 2200);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(markCopied).catch(function () {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              markCopied();
+            } catch (e) {}
+          });
+        } else {
+          try {
+            var ta2 = document.createElement('textarea');
+            ta2.value = text;
+            ta2.style.position = 'fixed';
+            ta2.style.opacity = '0';
+            document.body.appendChild(ta2);
+            ta2.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta2);
+            markCopied();
+          } catch (e) {}
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

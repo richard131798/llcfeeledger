@@ -1,0 +1,165 @@
+---
+interface Props {
+  contextTitle?: string;
+  contextUrl?: string;
+  compact?: boolean;
+}
+
+const {
+  contextTitle = '2026 5-Year LLC Cost Ledger & Filing Checklist',
+  contextUrl = '',
+  compact = false,
+} = Astro.props;
+---
+
+<div
+  class={`vault-card ${compact ? 'p-5' : 'p-6 sm:p-7'}`}
+  data-track-sec="email-ledger-capture"
+  data-email-capture-root
+  data-default-title={contextTitle}
+  data-default-url={contextUrl}
+>
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+    <div class="lg:col-span-7 space-y-1.5">
+      <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">
+        Free Resend Snapshot · Zero Spam
+      </div>
+      <h2 class={compact ? 'text-xl sm:text-2xl font-normal' : 'text-2xl sm:text-3xl font-normal'} style="font-family:var(--font-serif);color:var(--ink-primary)">
+        Email Your 2026 5-Year Ledger &amp; Filing Checklist
+      </h2>
+      <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--ink-secondary)">
+        Send a permanent link to your exact state cost calculation and compliance deadlines straight to your inbox so you can review with your CPA or co-founder before filing.
+      </p>
+    </div>
+
+    <form class="lg:col-span-5 space-y-2" data-el="emailCaptureForm" novalidate>
+      <div
+        class="hidden inline-flex items-center gap-1.5 font-mono text-[10.5px] px-2.5 py-1 rounded-full max-w-full"
+        style="background:var(--gold-glow);border:1px solid var(--gold-hairline);color:var(--gold-bright)"
+        data-el="scenarioPill"
+      >
+        <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:var(--gold)" aria-hidden="true"></span>
+        <span class="truncate" data-el="scenarioPillText"></span>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input
+          type="email"
+          name="email"
+          required
+          autocomplete="email"
+          placeholder="founder@company.com"
+          aria-label="Email address for your 5-year LLC cost ledger"
+          class="vault-input flex-1 min-w-0"
+          data-el="emailInput"
+        />
+        <button
+          type="submit"
+          class="champagne-cta champagne-cta--primary shrink-0 spring-press"
+          style="padding:10px 16px;font-size:12.5px"
+          data-el="emailSubmitBtn"
+        >
+          Send Ledger →
+        </button>
+      </div>
+      <p class="font-mono text-[10.5px]" style="color:var(--ink-muted)" data-el="emailStatus">
+        Delivered instantly from desk@llcfeeledger.com. No account required.
+      </p>
+    </form>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    var roots = document.querySelectorAll('[data-email-capture-root]');
+    roots.forEach(function (root) {
+      if (root.__emailBound) return;
+      root.__emailBound = true;
+      var form = root.querySelector('[data-el="emailCaptureForm"]');
+      var input = root.querySelector('[data-el="emailInput"]');
+      var btn = root.querySelector('[data-el="emailSubmitBtn"]');
+      var status = root.querySelector('[data-el="emailStatus"]');
+      var scenarioPill = root.querySelector('[data-el="scenarioPill"]');
+      var scenarioPillText = root.querySelector('[data-el="scenarioPillText"]');
+      if (!form || !input || !btn || !status) return;
+
+      var hasExplicitUrl = Boolean((root.getAttribute('data-default-url') || '').trim());
+      var liveScenario = null;
+
+      function applyScenario(detail) {
+        if (hasExplicitUrl || !detail || !detail.url) return;
+        liveScenario = {
+          url: String(detail.url),
+          title: String(detail.title || ''),
+          badge: String(detail.badge || detail.title || ''),
+        };
+        if (scenarioPill && scenarioPillText && liveScenario.badge) {
+          scenarioPillText.textContent = liveScenario.badge;
+          scenarioPill.classList.remove('hidden');
+        }
+      }
+
+      if (!hasExplicitUrl) {
+        if (window.__vaultScenario) applyScenario(window.__vaultScenario);
+        window.addEventListener('llcfeeledger:scenario', function (ev) {
+          if (ev && ev.detail) applyScenario(ev.detail);
+        });
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = String(input.value || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+          status.textContent = 'Please enter a valid email address.';
+          status.style.color = 'var(--amber)';
+          input.focus();
+          return;
+        }
+        var shareUrl = (!hasExplicitUrl && liveScenario && liveScenario.url)
+          ? liveScenario.url
+          : (root.getAttribute('data-default-url') || location.href);
+        if (shareUrl.indexOf('http') !== 0) {
+          shareUrl = location.origin + (shareUrl.charAt(0) === '/' ? shareUrl : '/' + shareUrl);
+        }
+        var title = (!hasExplicitUrl && liveScenario && liveScenario.title)
+          ? liveScenario.title
+          : (root.getAttribute('data-default-title') || document.title || '2026 5-Year LLC Cost Ledger');
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+        status.textContent = 'Dispatching your 2026 ledger link...';
+        status.style.color = 'var(--gold)';
+
+        fetch('/api/draft-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email, draftUrl: shareUrl, draftTitle: title.slice(0, 80) }),
+        })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (res.ok && res.j && res.j.ok) {
+              status.textContent = 'Sent! Check your inbox for your permanent 2026 LLC ledger link.';
+              status.style.color = 'var(--jade)';
+              input.value = '';
+              try {
+                fetch('/api/track', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ type: 'email_capture', path: location.pathname }),
+                }).catch(function () {});
+              } catch (err) {}
+            } else {
+              status.textContent = (res.j && res.j.error) || 'Could not send right now. Please copy the share link above.';
+              status.style.color = 'var(--amber)';
+            }
+          })
+          .catch(function () {
+            status.textContent = 'Network error. Please copy the share link above.';
+            status.style.color = 'var(--amber)';
+          })
+          .finally(function () {
+            btn.disabled = false;
+            btn.textContent = 'Send Ledger →';
+          });
+      });
+    });
+  })();
+</script>

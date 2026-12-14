@@ -1,0 +1,347 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VaultEngine from '../components/VaultEngine.astro';
+import { SITE } from '../config/site';
+import { ALL_US_STATES } from '../data/states';
+
+const embedUrl = `${SITE.url}/embed/?embed=1&f=WY&h=CA&theme=dark`;
+const embedSnippet = `<iframe src="${embedUrl}" title="LLC Fee Ledger: 2026 50-State LLC 5-Year Cost Calculator" width="100%" height="960" style="border:1px solid rgba(216,180,106,0.28);border-radius:16px;background:#071318;" loading="lazy"></iframe>
+<p style="font-size:12px;margin-top:6px;font-family:sans-serif;">Powered by <a href="https://llcfeeledger.com/" target="_blank" rel="noopener">LLC Fee Ledger</a> · 2026 50-State LLC Statutory Cost Engine.</p>`;
+
+const embedFaqs = [
+  {
+    q: 'Is the LLC Fee Ledger embeddable calculator free for CPA firms and blogs?',
+    a: 'Yes. Any CPA website, startup newsletter, WordPress blog, or Webflow portal can embed our 50-state LLC 5-year cost calculator free forever with zero API key, zero paywall, and automatic 2026 statutory updates.',
+  },
+  {
+    q: 'Can I pre-select a specific state pair and match my site’s Light or Dark theme?',
+    a: 'Yes. Pass query parameters directly in the iframe src — for example ?embed=1&f=TX&h=TX&theme=light for an Ivory Light Texas domestic calculator or ?embed=1&f=WY&h=CA&theme=dark for a Dark Vault Foreign Trap simulator.',
+  },
+  {
+    q: 'Does embedding the calculator slow down Core Web Vitals or drop tracking cookies?',
+    a: 'No. The ?embed=1 route serves static edge assets under 25 KB gzipped with loading="lazy", strips X-Frame-Options automatically, sets X-Robots-Tag: noindex, follow to protect SEO, and stores zero third-party advertising cookies.',
+  },
+];
+
+const embedJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'Embed Free 50-State LLC Fee Calculator Widget',
+    url: `${SITE.url}/embed/`,
+    description: 'Embed the live 2026 50-State LLC 5-Year True Cost Calculator on CPA websites, startup blogs, and founder portals for free.',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Embed Calculator', item: `${SITE.url}/embed/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: embedFaqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title="Embed Free 50-State LLC Cost Calculator | LLC Fee Ledger"
+  description="Copy a single responsive iframe snippet to embed the 2026 50-State LLC 5-Year Cost & Foreign Qualification Calculator on your blog or CPA portal."
+  hideNextSteps={true}
+  jsonLd={embedJsonLd}
+>
+  <style is:inline>
+    html:not(.is-embed) .embed-only-stage { display: none; }
+    html.is-embed .embed-only-stage { display: block; }
+  </style>
+
+  <div class="app-shell py-6 space-y-8">
+    <!-- Host Documentation, Interactive Pre-Selector & Copyable Snippet (hidden automatically when ?embed=1) -->
+    <section class="embed-hide space-y-5" data-track-sec="embed-header">
+      <div class="hero-banner" style="margin-bottom: 0;">
+        <div class="space-y-1.5 max-w-2xl">
+          <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">
+            Free Publisher Widget · Dark &amp; Light Themes · 2026 Q2
+          </div>
+          <h1 class="hero-headline">
+            Embed the <em>50-State LLC</em> Cost Vault
+          </h1>
+        </div>
+        <p class="hero-caption">
+          Pre-select any formation state, operating home state, and Dark or Light theme below. Paste one responsive <code style="color:var(--gold-bright)">&lt;iframe&gt;</code> tag into WordPress, Ghost, Webflow, or Notion.
+        </p>
+      </div>
+
+      <!-- Interactive State & Theme Pre-Selector + Live Code Generator -->
+      <div class="vault-card p-5 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div>
+            <label for="embed-formation-select" class="block eyebrow-label mb-1.5">
+              Default Formation State
+            </label>
+            <div class="select-wrap">
+              <select
+                id="embed-formation-select"
+                name="embed_formation"
+                class="vault-select"
+                aria-label="Pre-selected formation state"
+              >
+                {ALL_US_STATES.map((s) => (
+                  <option value={s.code} selected={s.code === 'WY'}>
+                    {s.name} ({s.code}) · ${s.filing}
+                  </option>
+                ))}
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
+          </div>
+
+          <div>
+            <label for="embed-home-select" class="block eyebrow-label mb-1.5">
+              Default Home / Nexus State
+            </label>
+            <div class="select-wrap">
+              <select
+                id="embed-home-select"
+                name="embed_home"
+                class="vault-select"
+                aria-label="Pre-selected home state"
+              >
+                <option value="INTL">Non-US Founder (INTL)</option>
+                {ALL_US_STATES.map((s) => (
+                  <option value={s.code} selected={s.code === 'CA'}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
+          </div>
+
+          <div>
+            <span class="block eyebrow-label mb-1.5">Widget Theme</span>
+            <div
+              id="embed-theme-toggle"
+              class="segmented-control"
+              style="grid-template-columns: repeat(2, 1fr);"
+              role="radiogroup"
+              aria-label="Embed widget theme"
+            >
+              <div
+                id="embed-theme-indicator"
+                class="seg-indicator"
+                style="width: calc((100% - 6px) / 2); transform: translateX(0%);"
+                aria-hidden="true"
+              ></div>
+              <button type="button" class="seg-btn active" data-embed-theme="dark" role="radio" aria-checked="true">
+                Dark Vault
+              </button>
+              <button type="button" class="seg-btn" data-embed-theme="light" role="radio" aria-checked="false">
+                Ivory Light
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 space-y-3" style="border-top:1px solid var(--gold-hairline-subtle)">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-[11px] uppercase tracking-wider" style="color:var(--gold-bright)">
+              Live Responsive Embed Snippet
+            </span>
+            <div class="flex items-center gap-2">
+              <a id="raw-preview-link" href="/embed/?embed=1&f=WY&h=CA&theme=dark" target="_blank" rel="noopener" class="ghost-btn">
+                Preview Raw Iframe ↗
+              </a>
+              <button type="button" id="copy-embed-btn" class="ghost-btn ghost-btn--gold spring-press">
+                Copy Embed HTML
+              </button>
+            </div>
+          </div>
+          <pre
+            id="embed-code-pre"
+            class="p-3.5 rounded-xl overflow-x-auto text-[11.5px] leading-relaxed font-mono"
+            style="background:var(--bg-recess);border:1px solid var(--gold-hairline-subtle);color:var(--ink-secondary)"
+          >{embedSnippet}</pre>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]" style="color:var(--ink-muted)">
+            <span>Query params supported: <code style="color:var(--gold-bright)">f</code> (formation), <code style="color:var(--gold-bright)">h</code> (home), <code style="color:var(--gold-bright)">rev</code> (revenue), <code style="color:var(--gold-bright)">theme=dark|light</code></span>
+            <a href="/" class="font-mono hover:underline" style="color:var(--gold-bright)">← Return to Full Vault</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Iframe Preview (mounted only on host /embed/ view, never inside ?embed=1) -->
+    <section class="embed-hide space-y-3" data-track-sec="embed-live-preview">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-mono text-[11px] uppercase tracking-[0.14em]" style="color:var(--ink-muted)">
+          Live Interactive Iframe Preview
+        </span>
+        <span id="embed-preview-badge" class="font-mono text-[11px]" style="color:var(--jade)">
+          WY + CA · Dark Theme · X-Frame-Options Stripped
+        </span>
+      </div>
+      <div id="embed-iframe-host" class="w-full"></div>
+    </section>
+
+    <!-- Compact Vault Rendered Inside ?embed=1 Iframes Only -->
+    <section class="embed-only-stage" data-track-sec="embed-live-widget">
+      <VaultEngine initialFormation="WY" initialHome="CA" compact={true} />
+    </section>
+
+    <section class="embed-hide vault-card p-6 space-y-4" data-track-sec="embed-specs">
+      <h2 class="card-title">Who Should Embed This 2026 Calculator + Technical Specs</h2>
+      <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">
+        CPA firms, startup law blogs, creator newsletters, and business-formation comparison guides can embed our live 51-jurisdiction statutory ledger free of charge with zero API key or maintenance overhead.
+      </p>
+      <ul class="space-y-2 text-sm list-disc pl-5" style="color:var(--ink-secondary)">
+        <li><strong>Live 2026 Q2 Statutory Accuracy:</strong> Auto-updates Delaware HB 400 ($400/yr), California $800 FTB floor + Gross Receipts tiers, Texas $750 foreign fee, and New York Section 206 publication math.</li>
+        <li><strong>State &amp; Theme Pre-Selection:</strong> Pass <code style="color:var(--gold-bright)">?embed=1&amp;f=WY&amp;h=CA&amp;theme=light</code> or <code style="color:var(--gold-bright)">theme=dark</code> to match any light blog or dark dashboard cleanly.</li>
+        <li><strong>Zero Bloat &amp; Zero Tracking Cookies:</strong> Pure static edge delivery under 25 KB gzipped, responsive down to 360px mobile containers, with <code style="color:var(--gold-bright)">X-Frame-Options</code> automatically stripped on <code style="color:var(--gold-bright)">?embed=1</code>.</li>
+      </ul>
+      <div class="flex flex-wrap items-center gap-3 pt-2">
+        <a href="/#vault" class="ghost-btn ghost-btn--gold" style="text-decoration:none">Open Full 5-Year Vault →</a>
+        <a href="/states/" class="ghost-btn" style="text-decoration:none">Browse All 51 States →</a>
+        <a href="/compare/wyoming-vs-delaware/" class="ghost-btn" style="text-decoration:none">Wyoming vs. Delaware Audit →</a>
+        <a href="/handbook/foreign-qualification-trap-explained/" class="ghost-btn" style="text-decoration:none">Foreign Qualification Guide →</a>
+      </div>
+    </section>
+
+    <section class="embed-hide vault-card p-6 space-y-4" data-track-sec="embed-faq">
+      <div>
+        <div class="font-mono text-[10.5px] uppercase tracking-[0.14em]" style="color:var(--gold)">Publisher &amp; Technical FAQ</div>
+        <h2 class="text-2xl sm:text-3xl font-normal mt-0.5" style="font-family:var(--font-serif);color:var(--ink-primary)">
+          Embeddable LLC Calculator Widget FAQ
+        </h2>
+      </div>
+      <div class="divide-y" style="border-color:var(--gold-hairline-subtle)">
+        {embedFaqs.map((f) => (
+          <div class="py-4 first:pt-1 last:pb-0 space-y-1.5">
+            <h3 class="text-sm sm:text-base font-semibold" style="color:var(--gold-bright)">{f.q}</h3>
+            <p class="text-sm leading-relaxed" style="color:var(--ink-secondary)">{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+
+  <script is:inline define:vars={{ siteUrl: SITE.url }}>
+    (function () {
+      var sp = new URLSearchParams(location.search);
+      if (sp.get('embed') === '1') return;
+
+      var formSel = document.getElementById('embed-formation-select');
+      var homeSel = document.getElementById('embed-home-select');
+      var themeToggle = document.getElementById('embed-theme-toggle');
+      var themeInd = document.getElementById('embed-theme-indicator');
+      var pre = document.getElementById('embed-code-pre');
+      var copyBtn = document.getElementById('copy-embed-btn');
+      var rawLink = document.getElementById('raw-preview-link');
+      var previewBadge = document.getElementById('embed-preview-badge');
+      var iframeHost = document.getElementById('embed-iframe-host');
+      if (!formSel || !homeSel || !pre || !iframeHost) return;
+
+      var cfg = {
+        f: formSel.value || 'WY',
+        h: homeSel.value || 'CA',
+        theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark',
+      };
+
+      var iframe = document.createElement('iframe');
+      iframe.id = 'live-embed-iframe';
+      iframe.title = 'LLC Fee Ledger Live Embed Preview';
+      iframe.width = '100%';
+      iframe.height = '960';
+      iframe.loading = 'eager';
+      iframeHost.appendChild(iframe);
+
+      function buildQuery() {
+        var qs = new URLSearchParams();
+        qs.set('embed', '1');
+        qs.set('f', cfg.f);
+        qs.set('h', cfg.h);
+        qs.set('theme', cfg.theme);
+        return qs.toString();
+      }
+
+      function syncEmbed() {
+        var isLight = cfg.theme === 'light';
+        var queryStr = buildQuery();
+        var relPath = '/embed/?' + queryStr;
+        var absUrl = siteUrl.replace(/\/+$/, '') + relPath;
+        var borderCss = isLight ? '1px solid rgba(154,116,44,0.34)' : '1px solid rgba(216,180,106,0.28)';
+        var bgHex = isLight ? '#F7F4EC' : '#071318';
+
+        var snippet =
+          '<iframe src="' + absUrl + '" title="LLC Fee Ledger: 2026 50-State LLC 5-Year Cost Calculator" width="100%" height="960" style="border:' +
+          borderCss + ';border-radius:16px;background:' + bgHex + ';" loading="lazy"></iframe>\n' +
+          '<p style="font-size:12px;margin-top:6px;font-family:sans-serif;">Powered by <a href="https://llcfeeledger.com/" target="_blank" rel="noopener">LLC Fee Ledger</a> · 2026 50-State LLC Statutory Cost Engine.</p>';
+
+        pre.textContent = snippet;
+        if (rawLink) rawLink.setAttribute('href', relPath);
+        if (previewBadge) {
+          previewBadge.textContent = cfg.f + ' + ' + cfg.h + ' · ' + (isLight ? 'Ivory Light' : 'Dark Vault') + ' · X-Frame-Options Stripped';
+        }
+
+        iframe.style.border = borderCss;
+        iframe.style.borderRadius = '16px';
+        iframe.style.background = bgHex;
+        iframe.src = relPath;
+
+        if (themeInd) {
+          themeInd.style.transform = isLight ? 'translateX(100%)' : 'translateX(0%)';
+        }
+        if (themeToggle) {
+          themeToggle.querySelectorAll('[data-embed-theme]').forEach(function (btn) {
+            var active = btn.getAttribute('data-embed-theme') === cfg.theme;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-checked', String(active));
+          });
+        }
+      }
+
+      formSel.addEventListener('change', function () {
+        cfg.f = formSel.value || 'WY';
+        syncEmbed();
+      });
+
+      homeSel.addEventListener('change', function () {
+        cfg.h = homeSel.value || 'CA';
+        syncEmbed();
+      });
+
+      if (themeToggle) {
+        themeToggle.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-embed-theme]');
+          if (!btn) return;
+          cfg.theme = btn.getAttribute('data-embed-theme') === 'light' ? 'light' : 'dark';
+          syncEmbed();
+        });
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var code = pre.textContent || '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(function () {
+              copyBtn.textContent = 'Copied Embed HTML ✓';
+              setTimeout(function () { copyBtn.textContent = 'Copy Embed HTML'; }, 2200);
+            }).catch(function () {});
+          }
+        });
+      }
+
+      syncEmbed();
+    })();
+  </script>
+</BaseLayout>
